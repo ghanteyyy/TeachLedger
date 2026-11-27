@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}
+	{{ error_title }} | TeachLedger
+{% endblock %}
+
+{% block body %}
+	<header class="error-header">
+		<a class="brand" href="{% url 'index' %}">
+			<span class="brand-icon">{% include "includes/icon.html" with name="brand" %}</span>TeachLedger</a>
+	</header>
+	<main class="error-main" id="main">
+		<section class="error-panel" aria-labelledby="error-heading">
+			<div class="error-status">{% include "includes/icon.html" with name="alert" %} <span>Error {{ error_code }}</span>
+			</div>
+			<h1 id="error-heading">{{ error_title }}</h1>
+			<p>{{ error_message }}</p>
+			<a class="button secondary"
+			   href="{% url error_destination %}">{% include "includes/icon.html" with name="back" %} {{ error_action }}</a>
+		</section>
+	</main>
+{% endblock %}

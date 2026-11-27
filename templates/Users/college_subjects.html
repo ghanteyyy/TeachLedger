@@ -1,0 +1,48 @@
+{% extends "workspace.html" %}
+{% block title %}{% if college %}{{ college.name }} subjects{% else %}Subjects{% endif %} | TeachLedger{% endblock %}
+{% block content %}
+  {% if college %}
+    <a class="text-link back-link" href="{% url 'colleges' %}">{% include "includes/icon.html" with name="back" %} Back to colleges</a>
+    {% include "includes/workspace_heading.html" with heading=college.name description="Manage the subjects you teach by academic year and semester." tone="calendar" art_icon="college" compact=True only %}
+  {% else %}
+    {% include "includes/workspace_heading.html" with heading="Subjects" description="Add the subjects you teach at each college, semester, and academic year." tone="calendar" art_icon="brand" compact=True only %}
+  {% endif %}
+
+  {% if can_add_subject %}
+    <form class="card form-card" method="post" novalidate>
+      {% csrf_token %}{{ form.non_field_errors }}
+      <fieldset class="form-section">
+        <legend>Add a subject</legend>
+        <div class="form-grid">
+          {% for field in form %}{% include "includes/field.html" %}{% endfor %}
+        </div>
+      </fieldset>
+      <div class="form-actions"><button class="button primary">Add subject</button></div>
+    </form>
+  {% else %}
+    <section class="card empty-state">
+      <p>Add a college to start recording subjects.</p>
+      <a class="button primary" href="{% url 'college_create' %}">Add a college</a>
+    </section>
+  {% endif %}
+
+  {% if can_add_subject %}
+  <section class="card table-card" aria-labelledby="subjects-heading">
+    <div class="panel-header"><h2 id="subjects-heading">Saved subjects</h2></div>
+    {% if subjects %}
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="subjects-heading">
+        <table>
+          <thead><tr>{% if not college %}<th scope="col">College</th>{% endif %}<th scope="col">Academic year</th><th scope="col">Semester</th><th scope="col">Subject</th></tr></thead>
+          <tbody>
+            {% for subject in subjects %}
+              <tr>{% if not college %}<td>{{ subject.college.name }}</td>{% endif %}<td>{{ subject.academic_year }}</td><td>{{ subject.get_semester_display }}</td><th scope="row">{{ subject.name }}</th></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No subjects added yet.</p>
+    {% endif %}
+  </section>
+  {% endif %}
+{% endblock %}

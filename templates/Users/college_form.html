@@ -1,0 +1,35 @@
+{% extends "workspace.html" %}
+{% block title %}
+	{% if editing %}
+		Edit college
+	{% else %}
+		Add college
+	{% endif %}
+	| TeachLedger
+{% endblock %}
+
+{% block content_class %}editor-content{% endblock %}
+
+{% block content %}
+	<a class="text-link back-link" href="{% url 'colleges' %}">{% include "includes/icon.html" with name="back" %} Back to colleges</a>
+	{% include "includes/workspace_heading.html" with heading=editing|yesno:"Edit college,Add a college" description="Set the college name and the rates used to prefill new earnings entries." tone="calendar" art_icon="college" compact=True only %}
+	<form class="card form-card" method="post" novalidate>
+		{% csrf_token %}
+		{{ form.non_field_errors }}
+		<fieldset class="form-section">
+			<legend>College details</legend>
+			{% include "includes/field.html" with field=form.name %}
+		</fieldset>
+		<fieldset class="form-section">
+			<legend>Default rates <span>({{ currency }})</span></legend>
+			<div class="form-grid">
+				{% include "includes/field.html" with field=form.period_rate %}
+				{% include "includes/field.html" with field=form.project_rate %}
+			</div>
+		</fieldset>
+		<div class="form-actions">
+			<a class="button secondary" href="{% url 'colleges' %}">Cancel</a>
+			<button class="button primary">Save college</button>
+		</div>
+	</form>
+{% endblock %}

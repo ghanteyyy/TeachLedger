@@ -1,0 +1,67 @@
+{% extends "workspace.html" %}
+{% load humanize %}
+{% block title %}
+	Earnings | TeachLedger
+{% endblock %}
+
+{% block content %}
+	{% url 'earning_create' as create_url %}
+	{% include "includes/workspace_heading.html" with heading="Earnings" description="Review semester totals and manage your teaching entries." tone="ledger" art_icon="wallet" action_href=create_url action_icon="plus" action_label="Add earnings" only %}
+	{% include "includes/filter.html" %}
+	<section class="card table-card">
+		<div class="panel-header">
+			<div>
+				<h2>Semester totals</h2>
+				<p>Earnings grouped by year, semester, and college</p>
+			</div>
+			<dl class="panel-total">
+				<dt>Total earnings</dt>
+				<dd>{{ currency }} {{ totals.amount|floatformat:2|intcomma }}</dd>
+			</dl>
+		</div>
+		{% if summary %}
+			<div class="table-scroll" tabindex="0" role="region" aria-label="Semester totals table">
+				<table>
+					<thead>
+						<tr>
+							<th scope="col">College</th>
+							<th scope="col">Academic year</th>
+							<th scope="col">Semester</th>
+							<th scope="col" class="number">Periods</th>
+							<th scope="col" class="number">Projects</th>
+							<th scope="col" class="number">Total</th>
+						</tr>
+					</thead>
+					<tbody>
+						{% for row in summary %}
+							<tr>
+								<th scope="row">{{ row.college__name }}</th>
+								<td>{{ row.academic_year }}</td>
+								<td>{{ row.semester_label }}</td>
+								<td class="number">{{ row.periods|intcomma }}</td>
+								<td class="number">{{ row.projects|intcomma }}</td>
+								<td class="number amount">{{ currency }} {{ row.amount|floatformat:2|intcomma }}</td>
+							</tr>
+						{% endfor %}
+					</tbody>
+				</table>
+			</div>
+			{% include "includes/pagination.html" with page_obj=summary param="summary_page" label="Semester totals pages" %}
+		{% else %}
+			<div class="empty-state compact">
+				<span class="empty-icon">{% include "includes/icon.html" with name="chart" %}</span>
+				<p class="empty-title">No semester totals to show</p>
+			</div>
+		{% endif %}
+	</section>
+	<section class="card table-card">
+		<div class="panel-header">
+			<div>
+				<h2>Earnings entries</h2>
+				<p>Individual teaching records</p>
+			</div>
+		</div>
+		{% include "includes/entries.html" %}
+		{% include "includes/pagination.html" with page_obj=entries label="Earnings entries pages" %}
+	</section>
+{% endblock %}

@@ -1,0 +1,80 @@
+{% if accounts %}
+	<div class="table-scroll" tabindex="0" role="region" aria-label="User accounts table">
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">Name</th>
+					<th scope="col">Email</th>
+					<th scope="col">Role</th>
+					<th scope="col">Joined</th>
+					<th scope="col">Status</th>
+					{% if manage %}
+						<th scope="col">
+							<span class="sr-only">Actions</span>
+						</th>
+					{% endif %}
+				</tr>
+			</thead>
+			<tbody>
+				{% for account in accounts %}
+					<tr>
+						<th scope="row">
+							<div class="table-account">
+								<span class="avatar" aria-hidden="true">{{ account.display_name|first|upper }}</span>
+								<div>{{ account.display_name }}<small class="table-note">@{{ account.username }}</small></div>
+							</div>
+						</th>
+						<td>{{ account.email|default:"Not provided" }}</td>
+						<td>
+							{% if account.is_staff or account.is_superuser %}
+								Admin
+							{% else %}
+								Teacher
+							{% endif %}
+						</td>
+						<td>{{ account.date_joined|date:"j M Y" }}</td>
+						<td>
+							<span class="status {% if not account.is_active %}inactive{% endif %}">
+								{% if account.is_active %}
+									Active
+								{% else %}
+									Inactive
+								{% endif %}
+							</span>
+						</td>
+						{% if manage %}
+							<td class="row-action">
+								{% if not account.is_staff and not account.is_superuser %}
+									<form method="post" action="{% url 'admin_user_status' account.pk %}">
+										{% csrf_token %}
+										<button class="button secondary small"
+												name="action"
+												value="{% if account.is_active %}deactivate{% else %}activate{% endif %}"
+												aria-label="{% if account.is_active %}Deactivate{% else %}Activate{% endif %} {{ account.username }}">
+											{% if account.is_active %}
+												Deactivate
+											{% else %}
+												Activate
+											{% endif %}
+										</button>
+									</form>
+								{% endif %}
+							</td>
+						{% endif %}
+					</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+{% else %}
+	<div class="empty-state">
+		<span class="empty-icon">{% include "includes/icon.html" with name="users" %}</span>
+		<p class="empty-title">
+			{% if search %}
+				No accounts match that search
+			{% else %}
+				No teacher accounts yet
+			{% endif %}
+		</p>
+	</div>
+{% endif %}

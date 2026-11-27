@@ -1,0 +1,8 @@
+<a class="{{ button_class }}" href="{% url workspace_route %}">
+	{% if workspace_route == "admin_dashboard" %}
+		Open admin
+	{% else %}
+		Open dashboard
+	{% endif %}
+	{% include "includes/icon.html" with name="arrow" %}
+</a>

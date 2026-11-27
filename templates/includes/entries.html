@@ -1,0 +1,61 @@
+{% load humanize %}
+{% if entries %}
+	<div class="table-scroll" tabindex="0" role="region" aria-label="Earnings entries table">
+		<table>
+			<thead>
+				<tr>
+					<th scope="col">College</th>
+					<th scope="col">Semester</th>
+					<th scope="col">Course or activity</th>
+					<th scope="col" class="number">Quantity</th>
+					<th scope="col" class="number">Rate</th>
+					<th scope="col" class="number">Total</th>
+					<th scope="col">
+						<span class="sr-only">Actions</span>
+					</th>
+				</tr>
+			</thead>
+			<tbody>
+				{% for entry in entries %}
+					<tr>
+						<th scope="row">
+							{{ entry.college.name }}
+							{% if entry.note %}
+								<small class="table-note">{{ entry.note }}</small>
+							{% endif %}
+						</th>
+						<td>
+							{{ entry.get_semester_display }} <span class="muted">· {{ entry.academic_year }}</span>
+						</td>
+						<td>{% if entry.subject %}{{ entry.subject.name }}{% else %}{{ entry.title|default:"Not specified" }}{% endif %}</td>
+						<td class="number">
+							{{ entry.periods|intcomma }} {% if entry.basis == "project" %}project{% else %}period{% endif %}{{ entry.periods|pluralize }}
+						</td>
+						<td class="number">
+							{{ currency }} {{ entry.period_rate|floatformat:2|intcomma }}<small class="table-note">{{ entry.get_basis_display }}</small>
+						</td>
+						<td class="number amount">{{ currency }} {{ entry.total|floatformat:2|intcomma }}</td>
+						<td class="row-action">
+							<a class="icon-button"
+							   href="{% url 'earning_edit' entry.pk %}"
+							   aria-label="Edit entry for {{ entry.college.name }}, {{ entry.academic_year }}, {{ entry.get_semester_display }}"
+							   title="Edit entry">{% include "includes/icon.html" with name="edit" %}</a>
+						</td>
+					</tr>
+				{% endfor %}
+			</tbody>
+		</table>
+	</div>
+{% else %}
+	<div class="empty-state">
+		<span class="empty-icon">{% include "includes/icon.html" with name="list" %}</span>
+		{% if request.GET.academic_year or request.GET.semester or request.GET.college %}
+			<p class="empty-title">No entries match these filters</p>
+			<a class="text-link" href="{{ request.path }}">Clear filters {% include "includes/icon.html" with name="arrow" %}</a>
+		{% else %}
+			<p class="empty-title">No earnings recorded yet</p>
+			<p>Log your first teaching entry to start tracking earnings.</p>
+			<a class="text-link" href="{% url 'earning_create' %}">Add an entry {% include "includes/icon.html" with name="arrow" %}</a>
+		{% endif %}
+	</div>
+{% endif %}

@@ -1,0 +1,17 @@
+<header class="page-banner page-banner--{{ tone }}{% if compact %} page-banner--compact{% endif %}">
+	<div class="page-banner-copy">
+		{% if meta %}
+			<p class="page-banner-meta">{% include "includes/icon.html" with name=meta_icon %} {{ meta }}</p>
+		{% endif %}
+		<h1>{{ heading }}</h1>
+		<p class="page-banner-description">{{ description }}</p>
+		{% if action_href %}
+			<a class="button page-banner-action" href="{{ action_href }}">
+				{% include "includes/icon.html" with name=action_icon %} {{ action_label }}
+			</a>
+		{% endif %}
+	</div>
+	<div class="page-banner-art" aria-hidden="true">
+		{% include "includes/icon.html" with name=art_icon %}
+	</div>
+</header>

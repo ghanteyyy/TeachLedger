@@ -1,0 +1,98 @@
+{% extends "workspace.html" %}
+{% load static humanize %}
+{% block title %}
+	Colleges | TeachLedger
+{% endblock %}
+
+{% block styles %}
+	{{ block.super }}
+	<link rel="stylesheet" href="{% static 'css/colleges.css' %}">
+{% endblock %}
+
+{% block content %}
+	<header class="colleges-hero">
+		<div class="colleges-intro">
+			<h1>Colleges</h1>
+			<p>See what you’ve earned at each college and set default rates for future entries.</p>
+			{% if colleges %}
+				<a class="button colleges-hero-action" href="{% url 'college_create' %}">{% include "includes/icon.html" with name="plus" %} Add college</a>
+			{% endif %}
+		</div>
+		<div class="colleges-illustration" aria-hidden="true">
+			{% include "includes/icon.html" with name="college" %}
+		</div>
+	</header>
+	{% if colleges %}
+		{% with college_count=colleges|length %}
+			<section class="colleges-directory" aria-labelledby="colleges-directory-title">
+				<div class="colleges-directory-heading">
+					<h2 id="colleges-directory-title">Your colleges</h2>
+					<span>{{ college_count|intcomma }} college{{ college_count|pluralize }}</span>
+				</div>
+				<div class="college-grid">
+					{% for college in colleges %}
+						<article class="card college-card">
+							<header class="college-card-heading">
+								<span class="stat-icon mint">{% include "includes/icon.html" with name="college" %}</span>
+								<h3>{{ college.name }}</h3>
+							</header>
+							<div class="college-metrics">
+								<div class="college-earnings">
+									<dl>
+										<dt>Lifetime earnings</dt>
+										<dd class="college-amount">
+											<span>{{ currency }}</span> {{ college.amount|floatformat:2|intcomma }}
+										</dd>
+									</dl>
+									<p class="college-entry-count">
+										{% include "includes/icon.html" with name="list" %}
+										{{ college.entries_count|intcomma }} entr{{ college.entries_count|pluralize:"y,ies" }}
+									</p>
+								</div>
+								<dl class="college-rates">
+									<div>
+										<dt>Rate per period</dt>
+										<dd>
+											{% if college.period_rate %}
+												{{ currency }} {{ college.period_rate|floatformat:2|intcomma }}
+											{% else %}
+												<span class="muted">Not set</span>
+											{% endif %}
+										</dd>
+									</div>
+									<div>
+										<dt>Rate per project</dt>
+										<dd>
+											{% if college.project_rate %}
+												{{ currency }} {{ college.project_rate|floatformat:2|intcomma }}
+											{% else %}
+												<span class="muted">Not set</span>
+											{% endif %}
+										</dd>
+									</div>
+								</dl>
+							</div>
+							<footer class="college-card-footer">
+								<a class="button secondary"
+								   href="{% url 'college_edit' college.pk %}"
+								   aria-label="Edit college {{ college.name }}">{% include "includes/icon.html" with name="edit" %} Edit college</a>
+								<a class="button secondary" href="{% url 'college_subjects' college.pk %}"
+								   aria-label="Subjects for {{ college.name }}">{% include "includes/icon.html" with name="brand" %} Subjects</a>
+								<a class="button college-entry-action"
+								   href="{% url 'earning_create' %}?college={{ college.pk }}"
+								   aria-label="Add entry for {{ college.name }}">Add entry {% include "includes/icon.html" with name="arrow" %}</a>
+							</footer>
+						</article>
+					{% endfor %}
+				</div>
+			</section>
+		{% endwith %}
+	{% else %}
+		<section class="card colleges-empty" aria-labelledby="colleges-empty-title">
+			<span class="stat-icon mint">{% include "includes/icon.html" with name="college" %}</span>
+			<h2 id="colleges-empty-title">Add your first college</h2>
+			<p>Set a default rate for periods, projects, or both so it’s ready the next time you log earnings.</p>
+			<a class="button primary" href="{% url 'college_create' %}">{% include "includes/icon.html" with name="plus" %} Add college</a>
+		</section>
+	{% endif %}
+{% endblock %}

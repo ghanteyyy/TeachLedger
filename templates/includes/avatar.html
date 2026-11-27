@@ -1,0 +1,7 @@
+<span class="avatar">
+	{% if request.user.profile_image %}
+		<img src="{% url 'profile_photo' %}" alt="">
+	{% else %}
+		{{ request.user.display_name|first|upper }}
+	{% endif %}
+</span>

@@ -1,0 +1,46 @@
+{% extends "workspace.html" %}
+{% load humanize %}
+{% block title %}
+	Admin overview | TeachLedger
+{% endblock %}
+
+{% block content %}
+	{% url 'admin_users' as users_url %}
+	{% include "includes/workspace_heading.html" with heading="Admin overview" description="Monitor teacher registrations and activity across TeachLedger." tone="admin" art_icon="shield" action_href=users_url action_icon="users" action_label="Manage accounts" only %}
+	<section class="stats-grid" aria-label="Platform summary">
+		<article class="stat stat-feature stat-feature--admin card">
+			<span class="stat-icon purple">{% include "includes/icon.html" with name="users" %}</span>
+			<div>
+				<h2>Teacher accounts</h2>
+				<p>{{ teachers|intcomma }}</p>
+				<small>{{ active_teachers|intcomma }} active</small>
+			</div>
+		</article>
+		<article class="stat card">
+			<span class="stat-icon mint">{% include "includes/icon.html" with name="college" %}</span>
+			<div>
+				<h2>Colleges recorded</h2>
+				<p>{{ college_count|intcomma }}</p>
+				<small>Across all teacher accounts</small>
+			</div>
+		</article>
+		<article class="stat card">
+			<span class="stat-icon amber">{% include "includes/icon.html" with name="list" %}</span>
+			<div>
+				<h2>Earnings entries</h2>
+				<p>{{ entry_count|intcomma }}</p>
+				<small>Across all teacher accounts</small>
+			</div>
+		</article>
+	</section>
+	<section class="card table-card">
+		<div class="panel-header">
+			<div>
+				<h2>Recent registrations</h2>
+				<p>The latest teacher accounts</p>
+			</div>
+			<a href="{% url 'admin_users' %}" class="text-link">View accounts {% include "includes/icon.html" with name="arrow" %}</a>
+		</div>
+		{% include "Admin/accounts_table.html" %}
+	</section>
+{% endblock %}

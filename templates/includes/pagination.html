@@ -1,0 +1,19 @@
+{% if page_obj.paginator.num_pages > 1 %}
+	<nav class="pagination" aria-label="{{ label }}">
+		{% if page_obj.has_previous %}
+			{% if param == "summary_page" %}
+				<a class="button secondary small" href="{% querystring summary_page=page_obj.previous_page_number %}">Previous</a>
+			{% else %}
+				<a class="button secondary small" href="{% querystring page=page_obj.previous_page_number %}">Previous</a>
+			{% endif %}
+		{% endif %}
+		<span>Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+		{% if page_obj.has_next %}
+			{% if param == "summary_page" %}
+				<a class="button secondary small" href="{% querystring summary_page=page_obj.next_page_number %}">Next</a>
+			{% else %}
+				<a class="button secondary small" href="{% querystring page=page_obj.next_page_number %}">Next</a>
+			{% endif %}
+		{% endif %}
+	</nav>
+{% endif %}

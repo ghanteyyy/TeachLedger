@@ -1,0 +1,58 @@
+{% extends "workspace.html" %}
+{% load static %}
+{% block title %}
+	{% if editing %}
+		Edit entry
+	{% else %}
+		Add earnings
+	{% endif %}
+	| TeachLedger
+{% endblock %}
+
+{% block content_class %}editor-content{% endblock %}
+
+{% block content %}
+	<a class="text-link back-link" href="{% url 'earnings' %}">{% include "includes/icon.html" with name="back" %} Back to earnings</a>
+	{% include "includes/workspace_heading.html" with heading=editing|yesno:"Edit earnings entry,Add earnings" description="Record teaching or project work and review the calculated total before saving." tone="ledger" art_icon="wallet" compact=True only %}
+	<form class="card form-card"
+		  method="post"
+		  novalidate
+		  data-earning-form
+		  data-currency="{{ currency }}"
+		  data-new-entry="{{ editing|yesno:'false,true' }}">
+		{% csrf_token %}
+		{{ form.non_field_errors }}
+		<fieldset class="form-section">
+			<legend>Teaching details</legend>
+			<div class="form-grid">
+				{% include "includes/field.html" with field=form.college %}
+				{% include "includes/field.html" with field=form.new_college %}
+				{% include "includes/field.html" with field=form.academic_year %}
+				{% include "includes/field.html" with field=form.semester %}
+			</div>
+		</fieldset>
+		<fieldset class="form-section">
+			<legend>Payment details <span>({{ currency }})</span></legend>
+			<div class="form-grid">
+				{% include "includes/field.html" with field=form.basis %}
+				{% include "includes/field.html" with field=form.title %}
+				{% include "includes/field.html" with field=form.periods %}
+				{% include "includes/field.html" with field=form.period_rate %}
+				{% include "includes/field.html" with field=form.note %}
+			</div>
+			<div class="form-total" hidden>
+				<span>{% include "includes/icon.html" with name="wallet" %} Entry total</span>
+				<output for="id_periods id_period_rate" aria-live="polite" data-entry-total></output>
+			</div>
+		</fieldset>
+		<div class="form-actions">
+			<a class="button secondary" href="{% url 'earnings' %}">Cancel</a>
+			<button class="button primary">Save entry</button>
+		</div>
+	</form>
+	{{ college_rates|json_script:"college-rates" }}
+{% endblock %}
+
+{% block scripts %}
+	{{ block.super }}<script defer src="{% static 'js/earning.js' %}"></script>
+{% endblock %}

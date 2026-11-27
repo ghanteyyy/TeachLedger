@@ -1,0 +1,27 @@
+{% extends "workspace.html" %}
+{% load humanize %}
+{% block title %}
+	User accounts | TeachLedger
+{% endblock %}
+
+{% block content %}
+	{% include "includes/workspace_heading.html" with heading="User accounts" description="Search by name, username, or email and manage account access." tone="admin" art_icon="users" only %}
+	<section class="card table-card">
+		<div class="panel-header">
+			<div>
+				<h2>All accounts</h2>
+				<p>{{ accounts.paginator.count|intcomma }} account{{ accounts.paginator.count|pluralize }}{% if search %} found{% endif %}</p>
+			</div>
+			<form class="search-form" method="get" role="search">
+				<label class="sr-only" for="user-search">Search user accounts</label>
+				<input id="user-search" type="search" name="q" value="{{ search }}" maxlength="150" placeholder="Search accounts">
+				<button class="button primary">{% include "includes/icon.html" with name="search" %} Search</button>
+				{% if search %}
+					<a class="text-link" href="{% url 'admin_users' %}">Clear</a>
+				{% endif %}
+			</form>
+		</div>
+		{% include "Admin/accounts_table.html" with manage=True %}
+		{% include "includes/pagination.html" with page_obj=accounts label="User accounts pages" %}
+	</section>
+{% endblock %}

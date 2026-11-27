@@ -1,0 +1,201 @@
+{% extends "workspace.html" %}
+{% load static humanize %}
+{% block title %}
+	Class calendar | TeachLedger
+{% endblock %}
+
+{% block styles %}
+	{{ block.super }}
+	<link rel="stylesheet" href="{% static 'css/calendar.css' %}">
+{% endblock %}
+
+{% block content %}
+	<div id="calendar-content" data-currency="{{ currency }}">
+		{% include "includes/workspace_heading.html" with heading="Class calendar" description="Choose a date to review or log classes by college and semester." tone="calendar" art_icon="calendar" compact=True only %}
+		<section class="card year-settings" aria-label="Academic year settings">
+			<p>Set the year that prefills new entries. Saved classes stay in their recorded year.</p>
+			<form action="{% url 'set_academic_year' %}?date={{ day|date:'Y-m-d' }}&amp;system={{ system }}" method="post" novalidate>
+				{% csrf_token %}
+				{{ year_form.non_field_errors }}
+				{% include "includes/field.html" with field=year_form.academic_year %}
+				<button class="button secondary">Save active year</button>
+			</form>
+		</section>
+		<div class="card calendar-toolbar">
+			<nav class="calendar-switch" aria-label="Calendar system">
+				<a href="?date={{ day|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system=ad"
+				   {% if system == "ad" %}aria-current="true" {% endif %}>AD calendar</a>
+				<a href="?date={{ day|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system=bs"
+				   {% if system == "bs" %}aria-current="true" {% endif %}>BS calendar</a>
+			</nav>
+			{% if year %}
+				<a class="button calendar-today"
+				   href="{% url 'calendar' %}?date={{ today|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system={{ system }}">{% include "includes/icon.html" with name="calendar" %} Today</a>
+				<form method="get" aria-label="View academic year">
+					<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">
+					<input type="hidden" name="system" value="{{ system }}">
+					<label for="calendar-year">Viewing academic year</label>
+					<select name="year" id="calendar-year">
+						{% for value in years %}
+							<option value="{{ value }}" {% if value == year %}selected{% endif %}>{{ value }}</option>
+						{% endfor %}
+					</select>
+					<button class="button secondary">View</button>
+				</form>
+			{% endif %}
+		</div>
+		{% if calendar_notice %}
+			<p class="field-error" role="status">{{ calendar_notice }}</p>
+		{% endif %}
+		{% if year %}
+			<div class="calendar-layout">
+				<section class="card month-panel" aria-label="Class calendar">
+					<div class="month-heading">
+						{% if previous_month %}
+							<a class="icon-button"
+							   aria-label="Previous month"
+							   href="?date={{ previous_month|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system={{ system }}">
+								{% include "includes/icon.html" with name="back" %}
+							</a>
+						{% else %}
+							<span></span>
+						{% endif %}
+						<h2>{{ month_heading }}</h2>
+						{% if next_month %}
+							<a class="icon-button"
+							   aria-label="Next month"
+							   href="?date={{ next_month|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system={{ system }}">
+								{% include "includes/icon.html" with name="arrow" %}
+							</a>
+						{% else %}
+							<span></span>
+						{% endif %}
+					</div>
+					<div class="calendar-weekdays" aria-hidden="true">
+						<span class="calendar-holiday">Sun</span>
+						<span>Mon</span>
+						<span>Tue</span>
+						<span>Wed</span>
+						<span>Thu</span>
+						<span>Fri</span>
+						<span class="calendar-holiday">Sat</span>
+					</div>
+					<div class="calendar-days">
+						{% for week in weeks %}
+							{% for cell in week %}
+								{% if cell.available %}
+									<a href="?date={{ cell.date|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system={{ system }}"
+									   class="calendar-day{% if cell.is_holiday %} calendar-holiday{% endif %}{% if not cell.in_month %} outside-month{% endif %}{% if cell.date == today %} today{% endif %}"
+									   {% if cell.date == day %}aria-current="date" {% endif %}
+									   aria-label="{{ cell.label }}{% if cell.is_holiday %}, holiday{% endif %}, {{ cell.count }} classes">
+										<span>{{ cell.number }}</span>
+										{% if cell.count %}
+											<small>{{ cell.count }}
+												<span class="day-count-label">class{{ cell.count|pluralize:"es" }}</span>
+											</small>
+										{% endif %}
+									</a>
+								{% else %}
+									<span class="calendar-day calendar-unavailable" aria-hidden="true"></span>
+								{% endif %}
+							{% endfor %}
+						{% endfor %}
+					</div>
+				</section>
+				<section class="card day-panel" aria-labelledby="selected-day-heading">
+					<header class="selected-day-heading">
+						<span class="stat-icon mint">{% include "includes/icon.html" with name="calendar" %}</span>
+						<div>
+							<p>Selected day</p>
+							<h2 id="selected-day-heading">{{ selected_label }}</h2>
+							{% if secondary_label %}<p>{{ secondary_label }}</p>{% endif %}
+						</div>
+					</header>
+					{% if college_rates %}
+					  <dl class="day-summary" aria-label="Saved classes for this day">
+					    <div><dt>Classes saved</dt><dd>{{ day_classes|intcomma }}</dd></div>
+					    <div><dt>Saved earnings</dt><dd>{{ currency }} {{ day_total|floatformat:2|intcomma }}</dd></div>
+					  </dl>
+					  <form class="class-form day-editor" data-day-editor method="post" novalidate
+					        action="{% url 'calendar' %}?date={{ day|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system={{ system }}">
+					    {% csrf_token %}{{ day_editor.management_form }}
+					    <div class="day-editor-header">
+					      <h3>Class details</h3>
+					      <button type="button" class="button secondary" data-add-day-entry hidden>{% include "includes/icon.html" with name="plus" %} Add class</button>
+					    </div>
+					    {{ day_editor.non_form_errors }}
+					    <div data-entry-panels>
+					      {% for form in day_editor %}{% include "includes/calendar_day_entry.html" %}{% endfor %}
+					    </div>
+					    <template id="empty-day-entry">{% include "includes/calendar_day_entry.html" with form=day_editor.empty_form %}</template>
+					    <nav class="day-entry-navigation" data-day-navigation aria-label="Class entries" hidden>
+					      <button type="button" class="button secondary" data-previous-entry>{% include "includes/icon.html" with name="back" %} Previous</button>
+					      <span data-entry-position aria-live="polite"></span>
+					      <button type="button" class="button secondary" data-next-entry>Next {% include "includes/icon.html" with name="arrow" %}</button>
+					    </nav>
+					    <p class="calendar-feedback" role="status">{% if request.GET.saved == "1" %}Classes saved.{% endif %}</p>
+					    <button class="button primary" data-save-day>Save all classes</button>
+					  </form>
+					{% else %}
+						<div class="class-form">
+							<p class="muted">Add a college before logging classes.</p>
+							<a class="button primary" href="{% url 'college_create' %}">Add a college</a>
+						</div>
+					{% endif %}
+				</section>
+			</div>
+			<section class="card table-card">
+				<div class="panel-header">
+					<div>
+						<h2>Semester earnings for {{ year }}</h2>
+						<p>Includes saved class and project earnings</p>
+					</div>
+					<dl class="panel-total">
+						<dt>Year total</dt>
+						<dd>{{ currency }} {{ year_total|floatformat:2|intcomma }}</dd>
+					</dl>
+				</div>
+				{% if summaries %}
+					<div class="table-scroll" tabindex="0" role="region" aria-label="Semester earnings">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">College</th>
+									<th scope="col">Semester</th>
+									<th scope="col">Subject</th>
+									<th class="number" scope="col">Total Classes Taken</th>
+									<th class="number" scope="col">Total</th>
+								</tr>
+							</thead>
+							<tbody>
+								{% for summary in summaries %}
+									<tr>
+										<th scope="row">{{ summary.college__name }}</th>
+										<td>{{ summary.semester }}</td>
+										<td>{{ summary.subject__name|default_if_none:"Unassigned" }}</td>
+										<td class="number">{{ summary.periods|intcomma }}</td>
+										<td class="number amount">{{ currency }} {{ summary.amount|floatformat:2|intcomma }}</td>
+									</tr>
+								{% endfor %}
+							</tbody>
+						</table>
+					</div>
+				{% else %}
+					<div class="empty-state">No earnings saved for this academic year.</div>
+				{% endif %}
+			</section>
+		{% else %}
+			<section class="card empty-state">
+				<h2>Set your academic year to begin</h2>
+				<p>Enter a year such as 2082/83 or 2025/26 above.</p>
+			</section>
+		{% endif %}
+		{{ college_rates|json_script:"calendar-rates" }}
+		{{ calendar_subjects|json_script:"calendar-subjects" }}
+	</div>
+{% endblock %}
+
+{% block scripts %}
+	{{ block.super }}
+	<script defer src="{% static 'js/calendar.js' %}"></script>
+{% endblock %}

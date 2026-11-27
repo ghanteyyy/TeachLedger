@@ -1,0 +1,20 @@
+{% extends "Auth/base.html" %}
+{% block title %}
+	Sign in | TeachLedger
+{% endblock %}
+
+{% block auth_content %}
+	<div class="auth-heading">
+		<h1>Welcome back</h1>
+		<p>Sign in with your email address and password.</p>
+	</div>
+	<form method="post" class="auth-form" novalidate>
+		{% csrf_token %}
+		{{ form.non_field_errors }}
+		{% include "includes/field.html" with field=form.email %}
+		{% include "Auth/password_field.html" with field=form.password only %}
+		<button class="button primary auth-submit">Sign in {% include "includes/icon.html" with name="arrow" %}</button>
+	</form>
+	<p class="auth-switch">New to TeachLedger? <a class="text-link" href="{% url 'register' %}">Create an account</a>
+	</p>
+{% endblock %}

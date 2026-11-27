@@ -1,0 +1,180 @@
+.register-form {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 11px;
+}
+
+.register-form> :not(.field-first_name, .field-last_name) {
+  grid-column: 1 / -1;
+}
+
+.signup-photo {
+  padding: 12px;
+  border: 1px solid #ded1ef;
+  border-radius: 11px;
+  background: var(--surface-tint);
+}
+
+.photo-picker {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 9px 12px;
+}
+
+.photo-thumb {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 52px;
+  overflow: hidden;
+  border: 1px solid #dcc9f0;
+  border-radius: 50%;
+  background: var(--purple-soft);
+  color: var(--primary);
+}
+
+.photo-thumb .icon {
+  width: 23px;
+  height: 23px;
+}
+
+.photo-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.photo-picker-controls {
+  flex: 1 1 165px;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.photo-actions,
+.photo-crop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+.photo-actions .button {
+  min-height: 36px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.photo-actions .text-link {
+  min-height: 36px;
+  padding-inline: 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 13px;
+}
+
+.photo-crop-dialog {
+  box-sizing: border-box;
+  width: min(calc(100% - 24px), 456px);
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 18px 65px #22193662;
+}
+
+.photo-crop-dialog::backdrop {
+  background: #221936a6;
+}
+
+.photo-crop-content {
+  display: grid;
+  gap: 13px;
+  padding: clamp(13px, 3vw, 23px);
+}
+
+.photo-crop-content h2 {
+  font-size: clamp(23px, 4vw, 28px);
+  letter-spacing: -.035em;
+}
+
+.photo-crop-content header p {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.photo-crop-stage {
+  position: relative;
+  width: min(100%, 252px, 35dvh);
+  justify-self: center;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 10px;
+  background: var(--surface-tint);
+}
+
+.photo-crop-stage::after {
+  position: absolute;
+  content: "";
+  inset: 2px;
+  border: 1px solid #fff9;
+  border-radius: 50%;
+  box-shadow: 0 0 0 120px #21193180;
+  pointer-events: none;
+}
+
+.photo-crop-stage canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.photo-crop-stage canvas:active {
+  cursor: grabbing;
+}
+
+.photo-crop-controls {
+  display: grid;
+  gap: 7px;
+}
+
+.photo-crop-controls label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(65px, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.photo-crop-controls input[type="range"] {
+  min-height: 27px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  accent-color: var(--primary);
+}
+
+.photo-crop-actions {
+  justify-content: end;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.photo-crop-actions button:disabled {
+  opacity: .65;
+  cursor: wait;
+}
+
+@media (max-width: 380px) {
+  .register-form {
+    grid-template-columns: 1fr;
+  }
+}

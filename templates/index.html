@@ -1,0 +1,161 @@
+{% extends "public.html" %}
+{% load static %}
+{% block title %}
+	TeachLedger | Teaching earnings tracker
+{% endblock %}
+
+{% block public_styles %}
+	<link rel="stylesheet" href="{% static 'css/index.css' %}">
+{% endblock %}
+
+{% block public_content %}
+	<main class="landing" id="main">
+		<section class="landing-hero">
+			<div class="landing-container hero-inner">
+				<div class="landing-intro">
+					<h1>
+						See what your teaching <span>adds up to.</span>
+					</h1>
+					<p>Log classes and projects, set rates for each college, and see what you earned every semester.</p>
+					<div class="landing-actions">
+						{% if workspace_route %}
+							{% include "includes/workspace_link.html" with button_class="button landing-cta" %}
+						{% else %}
+							<a class="button landing-cta"
+							   href="{% url 'register' %}">Create an account {% include "includes/icon.html" with name="arrow" %}</a>
+						{% endif %}
+						<a class="button landing-example-link" href="#earnings-example">See an example</a>
+					</div>
+				</div>
+				<div class="landing-visual">
+					<figure class="sample-ledger">
+						<figcaption class="sample-header">
+							<span class="sample-mark">{% include "includes/icon.html" with name="chart" %}</span>
+							<strong>Semester overview</strong>
+							<span class="sample-caption">Example ledger</span>
+						</figcaption>
+						<div class="sample-content">
+							<div class="sample-term">
+								<span>{% include "includes/icon.html" with name="calendar" %} Semester 2</span>
+								<span>2025/26</span>
+							</div>
+							<div class="sample-total">
+								<div>
+									<span>Total earnings</span>
+									<strong><small>{{ currency }}</small> 32,400</strong>
+								</div>
+								<span class="sample-periods">21 periods</span>
+							</div>
+							<div class="sample-distribution" aria-hidden="true"></div>
+							<ul class="sample-colleges">
+								<li>
+									<span class="stat-icon purple">{% include "includes/icon.html" with name="college" %}</span>
+									<div>
+										<strong>North College</strong>
+										<small>12 periods</small>
+									</div>
+									<strong>{{ currency }} 18,000</strong>
+								</li>
+								<li>
+									<span class="stat-icon mint">{% include "includes/icon.html" with name="college" %}</span>
+									<div>
+										<strong>Riverside College</strong>
+										<small>9 periods</small>
+									</div>
+									<strong>{{ currency }} 14,400</strong>
+								</li>
+							</ul>
+						</div>
+					</figure>
+				</div>
+			</div>
+		</section>
+		<section class="landing-container landing-workflow" id="how-it-works" aria-labelledby="workflow-heading">
+			<h2 id="workflow-heading">How it works</h2>
+			<div class="workflow-grid">
+				<article>
+					<span class="stat-icon purple">{% include "includes/icon.html" with name="college" %}</span>
+					<h3>Add your colleges</h3>
+					<p>Save a default rate for teaching periods, projects, or both at each college.</p>
+				</article>
+				<article>
+					<span class="stat-icon mint">{% include "includes/icon.html" with name="calendar" %}</span>
+					<h3>Log classes and projects</h3>
+					<p>Record classes in the AD or BS calendar, or add earnings directly for a semester.</p>
+				</article>
+				<article>
+					<span class="stat-icon amber">{% include "includes/icon.html" with name="chart" %}</span>
+					<h3>Review semester totals</h3>
+					<p>Filter your earnings by college, academic year, or semester to see the totals you need.</p>
+				</article>
+			</div>
+		</section>
+		<section class="landing-example" id="earnings-example" aria-labelledby="example-heading">
+			<div class="landing-container example-inner">
+				<div class="example-copy">
+					<h2 id="example-heading">How a semester total adds up</h2>
+					<p>In Semester 2 of 2025/26, two colleges paid different rates. TeachLedger multiplies the periods by each rate and adds the results.</p>
+				</div>
+				<dl class="example-breakdown">
+					<div>
+						<dt>North College</dt>
+						<dd>
+							<span>12 periods at {{ currency }} 1,500 each</span>
+							<strong>{{ currency }} 18,000</strong>
+						</dd>
+					</div>
+					<div>
+						<dt>Riverside College</dt>
+						<dd>
+							<span>9 periods at {{ currency }} 1,600 each</span>
+							<strong>{{ currency }} 14,400</strong>
+						</dd>
+					</div>
+					<div class="example-total">
+						<dt>Semester total</dt>
+						<dd>
+							<span>21 teaching periods</span>
+							<strong>{{ currency }} 32,400</strong>
+						</dd>
+					</div>
+				</dl>
+			</div>
+		</section>
+		<section class="landing-container landing-faq" id="faq" aria-labelledby="faq-heading">
+			<h2 id="faq-heading">Frequently asked questions</h2>
+			<div class="faq-list">
+				<details>
+					<summary>Which academic year should I enter?</summary>
+					<p>Use the year range your college uses, such as <strong>2082/83</strong> or <strong>2025/26</strong>. Use the same label for entries you want grouped together in your semester totals.</p>
+				</details>
+				<details>
+					<summary>Can I add a college while logging earnings?</summary>
+					<p>Yes. Choose <strong>Add a new college</strong> on the earnings form, then enter its name and rate. Saving the entry also adds the college to your list.</p>
+				</details>
+				<details>
+					<summary>What happens when my rate changes?</summary>
+					<p>Update the default rate on the Colleges page to prefill future entries. Earlier entries keep the rates you saved with them.</p>
+				</details>
+				<details>
+					<summary>Can I correct an earnings entry?</summary>
+					<p>Open Earnings and select the edit icon beside the entry. Once you save the correction, TeachLedger recalculates the affected totals.</p>
+				</details>
+			</div>
+		</section>
+		<section class="landing-container landing-next" aria-labelledby="next-heading">
+			<div class="next-inner">
+				{% if workspace_route %}
+					<h2 id="next-heading">Ready to pick up where you left off?</h2>
+					{% include "includes/workspace_link.html" with button_class="button primary" %}
+				{% else %}
+					<div>
+						<h2 id="next-heading">Start your teaching ledger</h2>
+						<p>Create an account, then log your first entry under Add earnings.</p>
+					</div>
+					<a class="button primary"
+					   href="{% url 'register' %}">Create an account {% include "includes/icon.html" with name="arrow" %}</a>
+				{% endif %}
+			</div>
+		</section>
+	</main>
+{% endblock %}

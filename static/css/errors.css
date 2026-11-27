@@ -1,0 +1,80 @@
+:root {
+  --error-text: #991b31;
+  --error-surface: #ffdce3;
+  --error-border: #dc8797;
+  --error-accent: #b42340;
+}
+
+.errorlist,
+.field-error,
+.error-panel {
+  color: var(--error-text);
+  background-color: var(--error-surface);
+  border: 1px solid var(--error-border);
+}
+
+.errorlist,
+.field-error {
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  list-style: none;
+}
+
+.errorlist li+li {
+  margin-top: 4px;
+}
+
+:is(input, select, textarea)[aria-invalid="true"] {
+  border-color: var(--error-accent);
+}
+
+:is(input, select, textarea)[aria-invalid="true"]:focus-visible {
+  outline-color: var(--error-accent);
+}
+
+.error-header {
+  padding: 22px clamp(16px, 4vw, 38px);
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+
+.error-main {
+  width: min(calc(100% - 32px), 560px);
+  margin: clamp(32px, 9vh, 90px) auto;
+}
+
+.error-panel {
+  padding: clamp(20px, 5vw, 34px);
+  border-radius: var(--radius);
+}
+
+.error-status {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.error-panel h1 {
+  margin-top: 10px;
+  font-size: clamp(25px, 5vw, 34px);
+  line-height: 1.2;
+}
+
+.error-panel p {
+  margin-top: 8px;
+}
+
+.error-panel .button {
+  margin-top: 18px;
+  border-color: var(--error-border);
+  color: var(--error-text);
+}
+
+.error-panel .button:hover {
+  background: #ffedf1;
+}

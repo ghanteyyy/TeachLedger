@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% load static %}
+{% block styles %}
+	<link rel="stylesheet" href="{% static 'css/workspace.css' %}">
+{% endblock %}
+
+{% block body %}
+	<div class="workspace">
+		<header class="topbar">
+			<button class="icon-button mobile-toggle" type="button" aria-label="Workspace menu"
+					aria-controls="sidebar" aria-expanded="false" hidden>
+				{% include "includes/icon.html" with name="menu" %}
+			</button>
+			<a class="brand" href="{% if admin_area %}{% url 'admin_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}">
+				<span class="brand-icon">{% include "includes/icon.html" with name="brand" %}</span>TeachLedger
+			</a>
+		</header>
+		<aside class="sidebar" id="sidebar">
+			<a class="brand" href="{% if admin_area %}{% url 'admin_dashboard' %}{% else %}{% url 'dashboard' %}{% endif %}">
+				<span class="brand-icon">{% include "includes/icon.html" with name="brand" %}</span>
+				<span>Teach<span class="brand-light">Ledger</span>
+				</span>
+			</a>
+			<div class="sidebar-menu">
+				<p class="nav-heading">
+					{% if admin_area %}
+						Administration
+					{% else %}
+						Workspace
+					{% endif %}
+				</p>
+				<nav aria-label="Main navigation">
+					{% with current=request.resolver_match.url_name %}
+						{% if admin_area %}
+							<a href="{% url 'admin_dashboard' %}"
+							   {% if current == 'admin_dashboard' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="dashboard" %} Overview</a>
+							<a href="{% url 'admin_users' %}"
+							   {% if current == 'admin_users' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="users" %} User accounts</a>
+						{% else %}
+							<a href="{% url 'dashboard' %}"
+							   {% if current == 'dashboard' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="dashboard" %} Overview</a>
+							<a href="{% url 'calendar' %}"
+							   {% if current == 'calendar' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="calendar" %} Calendar</a>
+							<a href="{% url 'earnings' %}"
+							   {% if 'earning' in current %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="wallet" %} Earnings</a>
+							<a href="{% url 'colleges' %}"
+							   {% if 'college' in current and current != 'college_subjects' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="college" %} Colleges</a>
+							<a href="{% url 'subjects' %}"
+							   {% if current == 'subjects' or current == 'college_subjects' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="brand" %} Subjects</a>
+						{% endif %}
+					{% endwith %}
+				</nav>
+				<p class="nav-heading account-heading">Account</p>
+				<nav aria-label="Account navigation">
+					<a href="{% url 'profile' %}"
+					   {% if request.resolver_match.url_name == 'profile' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="user" %} Profile</a>
+					{% if request.user.is_staff or request.user.is_superuser %}
+						{% if admin_area %}
+							<a href="{% url 'dashboard' %}">{% include "includes/icon.html" with name="wallet" %} My ledger</a>
+						{% else %}
+							<a href="{% url 'admin_dashboard' %}">{% include "includes/icon.html" with name="shield" %} Admin workspace</a>
+						{% endif %}
+					{% endif %}
+				</nav>
+			</div>
+			<div class="sidebar-footer">
+				<a class="account-link" href="{% url 'profile' %}">
+					{% include "includes/avatar.html" %}
+					<span>
+						<strong>{{ request.user.display_name }}</strong>
+						<small>
+							{% if request.user.is_staff or request.user.is_superuser %}
+								Administrator
+							{% else %}
+								Teacher account
+							{% endif %}
+						</small>
+					</span>
+				</a>
+				<form method="post" action="{% url 'logout' %}">
+					{% csrf_token %}
+					<button class="sign-out" title="Sign out" aria-label="Sign out">
+						{% include "includes/icon.html" with name="logout" %}
+					</button>
+				</form>
+			</div>
+		</aside>
+		<div class="shell">
+			<main class="content {% block content_class %}{% endblock %}" id="main">
+				{% block content %}{% endblock %}
+			</main>
+		</div>
+	</div>
+{% endblock %}
+
+{% block scripts %}
+	<script defer src="{% static 'js/workspace.js' %}"></script>
+{% endblock %}

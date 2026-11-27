@@ -1,0 +1,24 @@
+<div class="field signup-photo" data-profile-photo>
+	<label for="{{ field.id_for_label }}">{{ field.label }} <span class="optional">Optional</span></label>
+	<div class="photo-picker">
+		<span class="photo-thumb" aria-hidden="true">
+			<img alt="" data-photo-preview hidden>
+			<span data-photo-placeholder>{% include "includes/icon.html" with name="user" %}</span>
+		</span>
+		<div class="photo-picker-controls">
+			{{ field }}
+			<div class="photo-actions" data-photo-actions hidden>
+				<button type="button" class="button secondary" data-choose-photo aria-describedby="{{ field.auto_id }}_helptext">Choose photo</button>
+				<button type="button" class="button secondary" data-edit-photo hidden>Crop photo</button>
+				<button type="button" class="text-link" data-remove-photo hidden>Remove</button>
+			</div>
+			<p class="field-help" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>
+		</div>
+	</div>
+	<p class="field-error" role="alert" data-photo-error hidden></p>
+	<p class="sr-only" role="status" data-photo-status></p>
+	{{ field.errors }}
+	{% if request.FILES.photo and not field.errors %}
+		<p class="field-help">Choose your photo again before resubmitting.</p>
+	{% endif %}
+</div>

@@ -1,0 +1,11 @@
+<form class="filter-bar" method="get" aria-label="Filter earnings">
+	{% for field in filters %}
+		<div class="filter-field">
+			<label for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}{{ field.errors }}
+		</div>
+	{% endfor %}
+	<button class="button secondary filter-button">{% include "includes/icon.html" with name="filter" %} Apply filters</button>
+	{% if request.GET.academic_year or request.GET.semester or request.GET.college %}
+		<a class="text-link clear-filter" href="{{ request.path }}">Clear</a>
+	{% endif %}
+</form>

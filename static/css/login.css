@@ -1,0 +1,234 @@
+.auth-layout {
+  flex: 1;
+  padding: clamp(18px, 3vw, 36px) 28px clamp(26px, 5vw, 65px);
+  background: radial-gradient(ellipse at 85% 0, #ebe3f8, transparent 38rem), var(--background);
+}
+
+.auth-shell {
+  width: min(100%, 1160px);
+  margin-inline: auto;
+  display: grid;
+  grid-template: "art form" auto / minmax(0, .96fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(16px, 2.6vw, 36px);
+}
+
+.auth-content {
+  grid-area: form;
+  align-self: stretch;
+  display: grid;
+  align-content: center;
+  min-width: 0;
+  padding: clamp(22px, 3.5vw, 49px);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  box-shadow: var(--surface-shadow);
+}
+
+.auth-heading {
+  margin-bottom: 23px;
+}
+
+.auth-heading h1 {
+  font-weight: 800;
+  font-size: clamp(31px, 4.1vw, 52px);
+  line-height: 1.07;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+
+.auth-heading p {
+  margin-top: 9px;
+  color: var(--muted);
+}
+
+.auth-form {
+  display: grid;
+  gap: 15px;
+}
+
+.password-wrap {
+  position: relative;
+}
+
+.password-wrap input {
+  padding-right: 48px;
+}
+
+.password-toggle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  background: var(--surface-tint);
+  color: var(--primary);
+}
+
+.password-toggle[aria-pressed="true"] {
+  background: var(--purple-soft);
+}
+
+.auth-submit {
+  justify-content: space-between;
+  min-height: 48px;
+  margin-top: 3px;
+  padding-inline: 15px;
+  font-size: 15px;
+}
+
+.auth-switch {
+  margin-top: 20px;
+  padding-top: 15px;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.auth-switch .text-link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-art {
+  grid-area: art;
+  position: sticky;
+  top: 20px;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  align-content: center;
+  gap: 25px;
+  min-height: 486px;
+  padding: clamp(21px, 3.5vw, 47px);
+  border-radius: 18px;
+  background: radial-gradient(ellipse at 95% 45%, #543779, transparent 75%), var(--rail);
+  color: var(--surface);
+}
+
+.auth-art::before {
+  position: absolute;
+  content: "";
+  z-index: -1;
+  inset: 0;
+  background:
+    repeating-linear-gradient(0deg, #eadbff23 0 1px, transparent 1px 27px),
+    repeating-linear-gradient(90deg, #eadbff23 0 1px, transparent 1px 27px);
+  mask-image: radial-gradient(ellipse at 100% 95%, #000, transparent 76%);
+}
+
+.auth-art h2 {
+  max-width: 12ch;
+  font-weight: 800;
+  font-size: clamp(33px, 4vw, 55px);
+  letter-spacing: -.055em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+
+.auth-art p {
+  max-width: 34ch;
+  margin-top: 12px;
+  color: var(--rail-muted);
+}
+
+.auth-example {
+  min-width: 0;
+  margin: 0;
+  padding: clamp(11px, 1.6vw, 19px);
+  border: 1px solid #d5b8f468;
+  border-radius: 14px;
+  background: #ffffff16;
+}
+
+.auth-example figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 8px;
+  align-items: center;
+  margin-bottom: 11px;
+  color: var(--rail-muted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.auth-example figcaption span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.auth-example figcaption .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.auth-example dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin: 0;
+}
+
+.auth-example dl > div {
+  padding: 11px;
+  border-radius: 9px;
+}
+
+.auth-example-total {
+  grid-column: 1 / -1;
+  background: var(--purple-soft);
+  color: var(--primary);
+}
+
+.auth-example-detail {
+  background: #f7f4fb;
+  color: var(--ink);
+}
+
+.auth-example dt {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.auth-example dd {
+  margin: 2px 0 0;
+  font: 800 20px/1.15 var(--heading);
+  font-variant-numeric: tabular-nums;
+}
+
+.auth-example-total dd {
+  font-size: clamp(26px, 3.05vw, 37px);
+  letter-spacing: -.038em;
+  overflow-wrap: anywhere;
+}
+
+.auth-example-total small {
+  font-size: .48em;
+  letter-spacing: 0;
+}
+
+@media (max-width: 760px) {
+  .auth-layout {
+    padding-inline: 16px;
+  }
+
+  .auth-shell {
+    width: min(100%, 565px);
+    grid-template: "form" auto / minmax(0, 1fr);
+  }
+
+  .auth-art {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .auth-layout {
+    padding-inline: 12px;
+  }
+
+  .auth-content {
+    padding: 19px 14px;
+  }
+}

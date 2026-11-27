@@ -1,0 +1,40 @@
+{% extends "public.html" %}
+{% load static %}
+{% block public_styles %}
+	<link rel="stylesheet" href="{% static 'css/login.css' %}">
+	{% block auth_styles %}{% endblock %}
+{% endblock %}
+
+{% block public_content %}
+	<div class="auth-layout">
+		<div class="auth-shell">
+			<main class="auth-content" id="main">
+				{% block auth_content %}{% endblock %}
+			</main>
+			<aside class="auth-art" aria-labelledby="auth-art-title">
+				<div>
+					<h2 id="auth-art-title">See what your teaching adds up to.</h2>
+					<p>Track classes and projects across colleges, then review the totals for each semester.</p>
+				</div>
+				<figure class="auth-example">
+					<figcaption>
+						<span>{% include "includes/icon.html" with name="chart" %} Example semester</span>
+						<span>2025/26</span>
+					</figcaption>
+					<dl>
+						<div class="auth-example-total">
+							<dt>Total earnings</dt>
+							<dd><small>{{ currency }}</small> 32,400</dd>
+						</div>
+						<div class="auth-example-detail"><dt>Periods taught</dt><dd>21</dd></div>
+						<div class="auth-example-detail"><dt>Colleges</dt><dd>2</dd></div>
+					</dl>
+				</figure>
+			</aside>
+		</div>
+	</div>
+{% endblock %}
+
+{% block scripts %}
+	<script defer src="{% static 'js/login.js' %}"></script>
+{% endblock %}

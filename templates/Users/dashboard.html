@@ -1,0 +1,123 @@
+{% extends "workspace.html" %}
+{% load humanize %}
+{% block title %}
+	Overview | TeachLedger
+{% endblock %}
+
+{% block content %}
+	{% url 'calendar' as calendar_url %}
+	{% include "includes/workspace_heading.html" with heading="Teaching overview" description="See what you earned from periods and projects across colleges and semesters." tone="ledger" art_icon="chart" meta=today|date:"l, j F Y" meta_icon="calendar" action_href=calendar_url action_icon="calendar" action_label="Record classes" only %}
+	{% include "includes/filter.html" %}
+	<section class="stats-grid" aria-label="Earnings summary">
+		<article class="stat stat-feature card">
+			<span class="stat-icon purple">{% include "includes/icon.html" with name="wallet" %}</span>
+			<div>
+				<h2>Total earnings</h2>
+				<p>
+					<span class="currency">{{ currency }}</span> {{ totals.amount|floatformat:2|intcomma }}
+				</p>
+				<small>
+					{% if totals.projects %}
+						Includes {{ totals.projects|intcomma }} project{{ totals.projects|pluralize }}
+					{% else %}
+						Across the selected terms
+					{% endif %}
+				</small>
+			</div>
+		</article>
+		<article class="stat card">
+			<span class="stat-icon mint">{% include "includes/icon.html" with name="clock" %}</span>
+			<div>
+				<h2>Periods taught</h2>
+				<p>{{ totals.periods|intcomma }}</p>
+				<small>From recorded entries</small>
+			</div>
+		</article>
+		<article class="stat card">
+			<span class="stat-icon amber">{% include "includes/icon.html" with name="college" %}</span>
+			<div>
+				<h2>Colleges with earnings</h2>
+				<p>{{ totals.colleges|intcomma }}</p>
+				<small>With entries in this view</small>
+			</div>
+		</article>
+	</section>
+	<div class="overview-grid">
+		<section class="card panel trend">
+			<div class="panel-header">
+				<div>
+					<h2>Earnings by semester</h2>
+					<p>Top six terms by total earnings</p>
+				</div>
+				<span class="panel-icon">{% include "includes/icon.html" with name="chart" %}</span>
+			</div>
+			<div class="chart">
+				<div class="chart-lines" aria-hidden="true">
+					<span></span>
+					<span></span>
+					<span></span>
+					<span></span>
+				</div>
+				{% if chart %}
+					<ul class="chart-bars" aria-label="Semester earnings in {{ currency }}">
+						{% for bar in chart %}
+							<li>
+								<div class="bar-track"
+									 title="{{ bar.academic_year }}, Semester {{ bar.semester }}: {{ currency }} {{ bar.amount|floatformat:2|intcomma }}">
+									<div class="bar" style="--size: {{ bar.height }}%"></div>
+								</div>
+								<span class="chart-label" aria-hidden="true">{{ bar.academic_year }}
+									<br>
+								Sem. {{ bar.semester }}</span>
+								<span class="sr-only">{{ bar.academic_year }}, Semester {{ bar.semester }}: {{ currency }} {{ bar.amount|floatformat:2|intcomma }}</span>
+							</li>
+						{% endfor %}
+					</ul>
+				{% else %}
+					<p class="chart-empty-text">No semester earnings to show.</p>
+				{% endif %}
+			</div>
+		</section>
+		<section class="card panel college-panel">
+			<div class="panel-header">
+				<div>
+					<h2>Earnings by college</h2>
+					<p>Up to five colleges by total earnings</p>
+				</div>
+				<span class="panel-icon">{% include "includes/icon.html" with name="college" %}</span>
+			</div>
+			{% if college_totals %}
+				<ul class="college-bars">
+					{% for college in college_totals %}
+						<li>
+							<div>
+								<strong>{{ college.college__name }}</strong>
+								<span>{{ currency }} {{ college.amount|floatformat:2|intcomma }}</span>
+							</div>
+							<div class="college-track">
+								<span style="--size: {{ college.width }}%"></span>
+							</div>
+						</li>
+					{% endfor %}
+				</ul>
+			{% else %}
+				<div class="empty-state college-empty">
+					<span class="empty-icon">{% include "includes/icon.html" with name="college" %}</span>
+					<p class="empty-title">No college earnings yet</p>
+					<p>College totals will appear as you record earnings.</p>
+				</div>
+			{% endif %}
+		</section>
+	</div>
+	<section class="card table-card">
+		<div class="panel-header">
+			<div>
+				<h2>Recent entries</h2>
+				<p>Your latest teaching records</p>
+			</div>
+			<a class="text-link"
+			   href="{% url 'earnings' %}{% if filter_query %}?{{ filter_query }}{% endif %}">View ledger {% include "includes/icon.html" with name="arrow" %}</a>
+		</div>
+		{% include "includes/entries.html" %}
+	</section>
+{% endblock %}

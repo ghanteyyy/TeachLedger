@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block styles %}
+	<link rel="stylesheet" href="{% static 'css/public.css' %}">
+	{% block public_styles %}{% endblock %}
+{% endblock %}
+
+{% block body %}
+	{% with current=request.resolver_match.url_name %}
+		{% if current != "index" %}{% url 'index' as section_base %}{% endif %}
+		<div class="public-page" id="top">
+			<header class="landing-header">
+				<div class="landing-container header-inner">
+					<a class="brand" href="{% url 'index' %}"{% if current == "index" %} aria-current="page"{% endif %}>
+						<span class="brand-icon">{% include "includes/icon.html" with name="brand" %}</span>TeachLedger</a>
+					<nav class="landing-nav" aria-label="Main navigation">
+						<a class="section-link" href="{{ section_base }}#how-it-works">How it works</a>
+						<a class="section-link" href="{{ section_base }}#earnings-example">Example</a>
+						<a class="section-link" href="{{ section_base }}#faq">FAQ</a>
+						{% if workspace_route %}
+							{% include "includes/workspace_link.html" with button_class="button primary" %}
+						{% else %}
+							<a class="sign-in-link" href="{% url 'login' %}"{% if current == "login" %} aria-current="page"{% endif %}>Sign in</a>
+						{% endif %}
+					</nav>
+				</div>
+			</header>
+			{% block public_content %}{% endblock %}
+			<footer class="landing-footer">
+				<div class="landing-container">
+					<div class="footer-inner">
+						<div class="footer-brand">
+							<a class="brand" href="{% url 'index' %}" aria-label="TeachLedger home">
+								<span class="brand-icon">{% include "includes/icon.html" with name="brand" %}</span>TeachLedger</a>
+							<p>A teaching earnings tracker for every college and semester.</p>
+						</div>
+						<nav class="footer-links" aria-labelledby="footer-explore">
+							<h2 id="footer-explore">Explore</h2>
+							<ul>
+								<li><a href="{{ section_base }}#how-it-works">How it works</a></li>
+								<li><a href="{{ section_base }}#earnings-example">Earnings example</a></li>
+								<li><a href="{{ section_base }}#faq">FAQ</a></li>
+							</ul>
+						</nav>
+						<nav class="footer-links" aria-labelledby="footer-account">
+							<h2 id="footer-account">Account</h2>
+							<ul>
+								{% if workspace_route %}
+									<li>{% include "includes/workspace_link.html" with button_class="footer-workspace-link" %}</li>
+								{% else %}
+									<li><a href="{% url 'login' %}"{% if current == "login" %} aria-current="page"{% endif %}>Sign in</a></li>
+									<li><a href="{% url 'register' %}"{% if current == "register" %} aria-current="page"{% endif %}>Create an account</a></li>
+								{% endif %}
+							</ul>
+						</nav>
+					</div>
+					<div class="footer-bottom">
+						<a class="footer-top-link" href="#top">Back to top <span>{% include "includes/icon.html" with name="arrow" %}</span></a>
+					</div>
+				</div>
+			</footer>
+		</div>
+	{% endwith %}
+{% endblock %}

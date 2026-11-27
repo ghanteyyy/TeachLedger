@@ -1,0 +1,31 @@
+{% extends "workspace.html" %}
+{% block title %}
+	Profile | TeachLedger
+{% endblock %}
+
+{% block content %}
+	{% include "includes/workspace_heading.html" with heading="Your profile" description="Manage the name, sign-in email, and photo on your TeachLedger account." tone="profile" art_icon="user" compact=True only %}
+	<div class="profile-layout">
+		<section class="card profile-identity" aria-labelledby="profile-name">
+			{% include "includes/avatar.html" %}
+			<h2 id="profile-name">{{ request.user.display_name }}</h2>
+			<p>@{{ request.user.username }}</p>
+			<span class="profile-role">{% if request.user.is_staff or request.user.is_superuser %}Administrator{% else %}Teacher account{% endif %}</span>
+		</section>
+		<form class="card form-card" method="post" enctype="multipart/form-data" novalidate>
+			{% csrf_token %}
+			{{ form.non_field_errors }}
+			<fieldset class="form-section">
+				<legend>Account details</legend>
+				<div class="form-grid">
+					{% for field in form %}
+						{% include "includes/field.html" %}
+					{% endfor %}
+				</div>
+			</fieldset>
+			<div class="form-actions">
+				<button class="button primary">Save profile</button>
+			</div>
+		</form>
+	</div>
+{% endblock %}
