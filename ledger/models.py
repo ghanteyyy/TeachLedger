@@ -6,6 +6,7 @@ from django.contrib.auth.models import AbstractUser
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 
 SEMESTERS = [(number, f"Semester {number}") for number in range(1, 9)]
 ACADEMIC_YEAR_PATTERN = r"^(19[0-9]{2}|[2-9][0-9]{3})/[0-9]{2}$"
@@ -91,6 +92,37 @@ class Subject(models.Model):
         return self.name
 
 
+class ScheduledClass(models.Model):
+    WEEKDAYS = list(enumerate(("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")))
+
+    college = models.ForeignKey(College, on_delete=models.CASCADE, related_name="scheduled_classes")
+    academic_year = models.CharField(
+        max_length=7, validators=[RegexValidator(ACADEMIC_YEAR_PATTERN, ACADEMIC_YEAR_ERROR)]
+    )
+    semester = models.PositiveSmallIntegerField(choices=SEMESTERS)
+    subject = models.ForeignKey(Subject, on_delete=models.RESTRICT, null=True, blank=True)
+    weekday = models.PositiveSmallIntegerField(choices=WEEKDAYS)
+    start_time = models.TimeField()
+    end_time = models.TimeField()
+
+    class Meta:
+        ordering = ["weekday", "start_time", "end_time", "pk"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    academic_year__regex=ACADEMIC_YEAR_PATTERN, semester__range=(1, 8), weekday__range=(0, 6),
+                    end_time__gt=models.F("start_time"),
+                ),
+                name="ledger_scheduled_class_valid_slot",
+            ),
+            models.UniqueConstraint(
+                fields=["college", "academic_year", "semester", "weekday", "start_time", "end_time"],
+                name="ledger_scheduled_class_unique_slot",
+                violation_error_message="A class already uses this time for this college and semester.",
+            ),
+        ]
+
+
 class Earning(models.Model):
     class Basis(models.TextChoices):
         PERIOD = "period", "Per period"
@@ -150,4 +182,26 @@ class Earning(models.Model):
     @property
     def total(self):
         return self.periods * self.period_rate
+
+
+class PaymentEntry(models.Model):
+    college = models.ForeignKey(College, on_delete=models.CASCADE, related_name="payment_entries")
+    academic_year = models.CharField(
+        max_length=7, validators=[RegexValidator(ACADEMIC_YEAR_PATTERN, ACADEMIC_YEAR_ERROR)]
+    )
+    semester = models.PositiveSmallIntegerField(choices=SEMESTERS)
+    subject = models.ForeignKey(Subject, on_delete=models.RESTRICT, null=True, blank=True)
+    # Corrections to previously paid earnings can offset amounts in a later payment.
+    amount = models.DecimalField(max_digits=22, decimal_places=2)
+    periods = models.BigIntegerField()
+    paid_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        indexes = [models.Index(fields=["college", "academic_year"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(academic_year__regex=ACADEMIC_YEAR_PATTERN, semester__range=(1, 8)),
+                name="ledger_payment_entry_valid_term",
+            ),
+        ]
 

@@ -1,0 +1,156 @@
+.timetable-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px;
+  padding: 0 20px 16px;
+}
+
+.timetable-filters .field {
+  flex: 0 1 160px;
+}
+
+.timetable-header {
+  flex-wrap: wrap;
+}
+
+.timetable-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.timetable-grid th,
+.timetable-grid td {
+  border-inline-end: 1px solid var(--line);
+}
+
+.timetable-grid th:first-child {
+  position: sticky;
+  inset-inline-start: 0;
+  z-index: 1;
+  padding: 0;
+  min-width: 112px;
+  background: var(--surface-tint);
+  box-shadow: 1px 0 var(--line);
+}
+
+.timetable-grid thead th:first-child {
+  background: var(--purple-soft);
+}
+
+.timetable-grid td {
+  min-width: 155px;
+  padding: 6px;
+  vertical-align: top;
+}
+
+.timetable-day,
+.timetable-slot {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+}
+
+.timetable-day span,
+.timetable-slot span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.timetable-day[aria-current],
+.timetable-day:hover,
+.timetable-slot:hover {
+  background: var(--purple-soft);
+  color: var(--primary);
+}
+
+.timetable-day:focus-visible,
+.timetable-slot:focus-visible {
+  outline-offset: -2px;
+}
+
+.timetable-slot {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface-tint);
+  overflow-wrap: anywhere;
+}
+
+.timetable-slot + .timetable-slot {
+  margin-top: 6px;
+}
+
+.timetable-time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.timetable-form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+}
+
+.timetable-weekdays {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.timetable-weekdays legend {
+  padding: 0;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.timetable-weekdays > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.timetable-weekdays label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  cursor: pointer;
+}
+
+.timetable-weekdays label:has(:checked) {
+  border-color: var(--primary);
+  background: var(--purple-soft);
+  color: var(--primary);
+}
+
+.timetable-weekdays input {
+  accent-color: var(--primary);
+}
+
+#class-editor > form {
+  display: grid;
+  gap: 16px;
+}
+
+.timetable-remove {
+  width: fit-content;
+  margin-top: 12px;
+}
+
+.timetable-remove summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+#class-editor,
+#day-schedule {
+  scroll-margin-top: 64px;
+}

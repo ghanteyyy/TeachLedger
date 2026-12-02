@@ -112,29 +112,32 @@
 						</div>
 					</header>
 					{% if college_rates %}
-					  <dl class="day-summary" aria-label="Saved classes for this day">
-					    <div><dt>Classes saved</dt><dd>{{ day_classes|intcomma }}</dd></div>
-					    <div><dt>Saved earnings</dt><dd>{{ currency }} {{ day_total|floatformat:2|intcomma }}</dd></div>
-					  </dl>
-					  <form class="class-form day-editor" data-day-editor method="post" novalidate
+					  <form class="day-editor" data-day-editor method="post" novalidate
 					        action="{% url 'calendar' %}?date={{ day|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system={{ system }}">
 					    {% csrf_token %}{{ day_editor.management_form }}
-					    <div class="day-editor-header">
-					      <h3>Class details</h3>
+					    <div class="day-editor-toolbar">
+					      <dl class="day-summary" aria-label="Saved classes for this day">
+					        <div><dt>Classes saved</dt><dd>{{ day_classes|intcomma }}</dd></div>
+					        <div><dt>Saved earnings</dt><dd>{{ currency }} {{ day_total|floatformat:2|intcomma }}</dd></div>
+					      </dl>
 					      <button type="button" class="button secondary" data-add-day-entry hidden>{% include "includes/icon.html" with name="plus" %} Add class</button>
 					    </div>
-					    {{ day_editor.non_form_errors }}
-					    <div data-entry-panels>
-					      {% for form in day_editor %}{% include "includes/calendar_day_entry.html" %}{% endfor %}
+					    <div class="class-form">
+					      {{ day_editor.non_form_errors }}
+					      <div data-entry-panels>
+					        {% for form in day_editor %}{% include "includes/calendar_day_entry.html" %}{% endfor %}
+					      </div>
+					      <template id="empty-day-entry">{% include "includes/calendar_day_entry.html" with form=day_editor.empty_form %}</template>
+					      <p class="calendar-feedback" role="status">{% if request.GET.saved == "1" %}Classes saved.{% endif %}</p>
+					      <div class="day-editor-footer">
+					        <nav class="day-entry-navigation" data-day-navigation aria-label="Class entries" hidden>
+					          <button type="button" class="button secondary" data-previous-entry>{% include "includes/icon.html" with name="back" %} Previous</button>
+					          <button type="button" class="button secondary" data-next-entry>Next {% include "includes/icon.html" with name="arrow" %}</button>
+					          <span data-entry-position aria-live="polite"></span>
+					        </nav>
+					        <button class="button primary" data-save-day>Save all classes</button>
+					      </div>
 					    </div>
-					    <template id="empty-day-entry">{% include "includes/calendar_day_entry.html" with form=day_editor.empty_form %}</template>
-					    <nav class="day-entry-navigation" data-day-navigation aria-label="Class entries" hidden>
-					      <button type="button" class="button secondary" data-previous-entry>{% include "includes/icon.html" with name="back" %} Previous</button>
-					      <span data-entry-position aria-live="polite"></span>
-					      <button type="button" class="button secondary" data-next-entry>Next {% include "includes/icon.html" with name="arrow" %}</button>
-					    </nav>
-					    <p class="calendar-feedback" role="status">{% if request.GET.saved == "1" %}Classes saved.{% endif %}</p>
-					    <button class="button primary" data-save-day>Save all classes</button>
 					  </form>
 					{% else %}
 						<div class="class-form">
@@ -178,6 +181,65 @@
 									</tr>
 								{% endfor %}
 							</tbody>
+						</table>
+					</div>
+				{% else %}
+					<div class="empty-state">No earnings saved for this academic year.</div>
+				{% endif %}
+			</section>
+			<section class="card table-card" id="unpaid-earnings" aria-labelledby="unpaid-earnings-heading">
+				<div class="panel-header">
+					<div>
+						<h2 id="unpaid-earnings-heading">Unpaid earnings for {{ year }}</h2>
+						<p>Mark each semester as paid when you receive its payment.</p>
+					</div>
+				</div>
+				{% if request.GET.payment == "saved" %}
+					<p class="calendar-feedback payment-feedback" role="status">Payment recorded.</p>
+				{% elif request.GET.payment == "changed" %}
+					<p class="calendar-feedback field-error payment-feedback" role="alert">The balance changed. Review the current amount before marking it paid.</p>
+				{% elif request.GET.payment == "invalid" %}
+					<p class="calendar-feedback field-error payment-feedback" role="alert">Review the current balance and try recording the payment again.</p>
+				{% endif %}
+				{% if unpaid_colleges %}
+					<div class="table-scroll" tabindex="0" role="region" aria-labelledby="unpaid-earnings-heading">
+						<table>
+							<thead>
+								<tr>
+									<th scope="col">College</th>
+									<th scope="col">College balance</th>
+									<th scope="col">Semester balance</th>
+									<th scope="col">Subject</th>
+									<th scope="col" class="number">Unpaid classes</th>
+									<th scope="col" class="number">Unpaid earnings</th>
+								</tr>
+							</thead>
+							{% for college in unpaid_colleges %}
+								<tbody>
+									{% for semester in college.semesters.values %}
+										{% for row in semester.rows %}
+											<tr>
+												{% if forloop.parentloop.first and forloop.first %}
+													<th scope="rowgroup" rowspan="{{ college.row_count }}">{{ college.name }}</th>
+													<td rowspan="{{ college.row_count }}">
+														{% url 'mark_college_paid' college.id as payment_url %}
+														{% include "includes/calendar_payment.html" with balance=college bulk=True %}
+													</td>
+												{% endif %}
+												{% if forloop.first %}
+													<td rowspan="{{ semester.rows|length }}">
+														{% url 'mark_semester_paid' college.id semester.number as payment_url %}
+														{% include "includes/calendar_payment.html" with balance=semester %}
+													</td>
+												{% endif %}
+												<td>{{ row.subject__name|default_if_none:"Unassigned" }}</td>
+												<td class="number">{{ row.periods|intcomma }}</td>
+												<td class="number amount">{{ currency }} {{ row.amount|floatformat:2|intcomma }}</td>
+											</tr>
+										{% endfor %}
+									{% endfor %}
+								</tbody>
+							{% endfor %}
 						</table>
 					</div>
 				{% else %}

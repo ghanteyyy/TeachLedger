@@ -7,7 +7,7 @@ from django.core.files.base import ContentFile
 from django.db import transaction
 from PIL import Image, ImageOps, UnidentifiedImageError
 
-from .models import College, CustomUser, Earning, SEMESTERS, Subject
+from .models import College, CustomUser, Earning, ScheduledClass, SEMESTERS, Subject
 
 EMAIL_IN_USE = "This email address is already in use."
 
@@ -139,6 +139,81 @@ class SubjectForm(forms.ModelForm):
 
     def clean_name(self):
         return " ".join(self.cleaned_data["name"].split())
+
+
+class ScheduledClassForm(forms.ModelForm):
+    weekday_choices = (ScheduledClass.WEEKDAYS[-1], *ScheduledClass.WEEKDAYS[:-1])
+
+    class Meta:
+        model = ScheduledClass
+        fields = ["college", "academic_year", "semester", "subject", "weekday", "start_time", "end_time"]
+        widgets = {
+            "academic_year": forms.TextInput(attrs={"placeholder": "YYYY/YY"}),
+            "start_time": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+            "end_time": forms.TimeInput(format="%H:%M", attrs={"type": "time"}),
+        }
+        help_texts = {"subject": "Add missing subjects from the Subjects page."}
+
+    def __init__(self, *args, owner, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["college"].queryset = owner.colleges.all()
+        self.fields["subject"].queryset = Subject.objects.filter(college__owner=owner)
+        self.fields["subject"].empty_label = "Select a subject"
+        self.fields["weekday"].choices = self.weekday_choices
+        for field in ("start_time", "end_time"):
+            self.fields[field].input_formats = ["%H:%M"]
+
+    def clean(self):
+        data = super().clean()
+        start, end = data.get("start_time"), data.get("end_time")
+        if start is not None and end is not None and end <= start:
+            self.add_error("end_time", "End time must be after start time.")
+
+        if {"college", "academic_year", "semester", "subject"} <= data.keys():
+            subjects = self.fields["subject"].queryset.filter(
+                college=data["college"], academic_year=data["academic_year"], semester=data["semester"],
+            )
+            if data["subject"] is not None:
+                if not subjects.filter(pk=data["subject"].pk).exists():
+                    self.add_error("subject", "Choose a subject for this college, semester, and academic year.")
+            else:
+                matches = list(subjects[:2])
+                if len(matches) == 1:
+                    data["subject"] = matches[0]
+                elif matches:
+                    self.add_error("subject", "Choose the subject for this class.")
+
+        return data
+
+
+class AddScheduledClassesForm(ScheduledClassForm):
+    weekday = forms.TypedMultipleChoiceField(
+        label="Days of the week", widget=forms.CheckboxSelectMultiple, coerce=int,
+        error_messages={"required": "Select at least one day."},
+    )
+
+    class Meta(ScheduledClassForm.Meta):
+        # The checked days create separate rows and are assigned when saving.
+        fields = ["college", "academic_year", "semester", "subject", "start_time", "end_time"]
+
+    def clean(self):
+        data = super().clean()
+        if not self.errors:
+            occupied = set(ScheduledClass.objects.filter(
+                college=data["college"], academic_year=data["academic_year"], semester=data["semester"],
+                start_time=data["start_time"], end_time=data["end_time"], weekday__in=data["weekday"],
+            ).values_list("weekday", flat=True))
+            if occupied:
+                days = ", ".join(label for weekday, label in self.weekday_choices if weekday in occupied)
+                self.add_error("weekday", f"This time is already scheduled for this college and semester on {days}.")
+        return data
+
+    def save_slots(self):
+        slot = {field: self.cleaned_data[field] for field in self.Meta.fields}
+        days = set(self.cleaned_data["weekday"])
+        return ScheduledClass.objects.bulk_create([
+            ScheduledClass(**slot, weekday=day) for day, _ in self.weekday_choices if day in days
+        ])
 
 
 class EarningForm(forms.ModelForm):

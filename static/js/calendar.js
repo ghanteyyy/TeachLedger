@@ -26,16 +26,12 @@ function updateTotals() {
 		return;
 	}
 
-	let total = 0;
-
 	for (const panel of entryPanels()) {
 		const count = panel.querySelector('[name$="-periods"]').valueAsNumber;
 		const rate = panel.querySelector('[name$="-period_rate"]').valueAsNumber;
 		const amount = count * rate;
 
 		panel.querySelector("output").value = formatAmount(amount);
-
-		total += Number.isFinite(amount) ? amount : 0;
 	}
 }
 
@@ -190,6 +186,10 @@ document.addEventListener("invalid", (event) => {
 
 	revealingError = true;
 	showEntry(entryPanels().indexOf(panel));
+	const rateDetails = event.target.closest(".day-entry-rate");
+	if (rateDetails) {
+		rateDetails.open = true;
+	}
 	queueMicrotask(() => {
 		revealingError = false;
 	});
@@ -226,7 +226,7 @@ document.addEventListener("submit", async (event) => {
 		control.disabled = true;
 	});
 
-	const feedback = document.querySelector(".calendar-feedback");
+	const feedback = form.querySelector(".calendar-feedback");
 	feedback.classList.remove("field-error");
 	feedback.textContent = "Saving all classes…";
 

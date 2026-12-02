@@ -1,0 +1,20 @@
+{% load humanize l10n %}
+<div class="college-payment">
+    {% if balance.number %}<strong>Semester {{ balance.number }}</strong>{% endif %}
+    <span class="number amount">{{ currency }} {{ balance.amount|floatformat:2|intcomma }}</span>
+    {% if balance.amount > 0 %}
+        {% if not bulk or college.can_mark_all_paid %}
+            <form method="post" action="{{ payment_url }}?date={{ day|date:'Y-m-d' }}&amp;year={{ year|urlencode }}&amp;system={{ system }}">
+                {% csrf_token %}
+                <input type="hidden" name="academic_year" value="{{ year }}">
+                <input type="hidden" name="balance" value="{{ balance.amount|unlocalize }}">
+                <input type="hidden" name="payment_revision" value="{{ balance.payment_revision|unlocalize }}">
+                {% if bulk %}
+                    <button type="submit" class="button secondary small bulk-payment-button" aria-label="Mark all semesters paid for {{ college.name }}">Mark all semesters paid</button>
+                {% else %}
+                    <button type="submit" class="button secondary small" aria-label="I got paid for Semester {{ balance.number }} at {{ college.name }}">{% include "includes/icon.html" with name="wallet" %} I got paid</button>
+                {% endif %}
+            </form>
+        {% endif %}
+    {% endif %}
+</div>

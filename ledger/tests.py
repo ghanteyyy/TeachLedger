@@ -1,6 +1,7 @@
-from datetime import date
+import csv
+from datetime import date, time
 from decimal import Decimal
-from io import BytesIO
+from io import BytesIO, StringIO
 from tempfile import TemporaryDirectory
 
 import nepali_datetime
@@ -12,7 +13,7 @@ from django.urls import reverse
 
 from .authentication import COOKIE
 from .calendar_dates import calendar_month
-from .models import College, CustomUser, Earning, Subject
+from .models import College, CustomUser, Earning, PaymentEntry, ScheduledClass, Subject
 
 
 class LedgerFlowTests(TestCase):
@@ -274,9 +275,10 @@ class LedgerFlowTests(TestCase):
         self.assertEqual(self.client.post(url, payload).status_code, 302)
         response = self.client.get(url)
         self.assertEqual(response.context["day_classes"], 6)
-        self.assertEqual(response.context["day_college_count"], 2)
         self.assertEqual(response.context["day_total"], Decimal("6500"))
-        self.assertEqual(len(response.context["rows"]), 3)
+        self.assertContains(response, "<h3>First College · Semester 2</h3>", html=True)
+        self.assertContains(response, "<h3>First College · Semester 4</h3>", html=True)
+        self.assertContains(response, "<h3>Second College · Semester 4</h3>", html=True)
         self.assertEqual(Earning.objects.filter(calendar_entry=True).count(), 3)
         self.assertEqual(self.client.get(reverse("earnings")).context["totals"]["amount"], Decimal("6500"))
 
@@ -425,6 +427,233 @@ class LedgerFlowTests(TestCase):
         self.assertEqual(self.client.post(url, single_subject_entry).status_code, 302)
         self.assertEqual(Earning.objects.get(college=college, semester=8).subject, wrong_semester)
         self.assertEqual(self.client.get(url).context["day_classes"], 7)
+
+    def test_calendar_payment_resets_one_college_year_and_keeps_semester_totals(self):
+        self.sign_in(self.client, self.teacher)
+        college = College.objects.create(owner=self.teacher, name="Arunima College")
+        north = College.objects.create(owner=self.teacher, name="North College")
+        private = College.objects.create(owner=self.other, name="Private College")
+        subject = Subject.objects.create(college=college, academic_year="2083/84", semester=8, name="Operations Research")
+        period = Earning.objects.create(
+            college=college, academic_year="2083/84", semester=8, subject=subject, periods=2, period_rate="600.00",
+        )
+        Earning.objects.create(
+            college=college, academic_year="2083/84", semester=4, basis=Earning.Basis.PROJECT, title="Project I",
+            periods=1, period_rate="800.00",
+        )
+        Earning.objects.create(college=north, academic_year="2083/84", semester=1, periods=1, period_rate="500.00")
+        Earning.objects.create(college=college, academic_year="2082/83", semester=8, periods=1, period_rate="400.00")
+        query = {"date": "2026-11-30", "year": "2083/84", "system": "bs"}
+        calendar = reverse("calendar", query=query)
+        paid_url = reverse("mark_college_paid", args=[college.pk], query=query)
+        payload = {"academic_year": "2083/84", "balance": "2000.00", "payment_revision": "0"}
+
+        response = self.client.get(calendar)
+        self.assertContains(response, "Semester earnings for 2083/84")
+        self.assertContains(response, "Unpaid earnings for 2083/84")
+        self.assertContains(response, "Mark all semesters paid for Arunima College")
+        self.assertEqual(self.client.get(paid_url).status_code, 405)
+        self.assertEqual(self.client.post(paid_url, payload).status_code, 403)
+        payload["csrfmiddlewaretoken"] = self.client.cookies["csrftoken"].value
+        self.assertEqual(self.client.post(reverse("mark_college_paid", args=[private.pk]), payload).status_code, 404)
+
+        response = self.client.post(paid_url, payload, follow=True)
+        self.assertContains(response, "Payment recorded.")
+        self.assertNotContains(response, "Mark all semesters paid for Arunima College")
+        self.assertContains(response, "I got paid for Semester 1 at North College")
+        self.assertEqual(response.context["system"], "bs")
+        self.assertEqual(response.context["year_total"], Decimal("2500"))
+        balances = {row["id"]: row["amount"] for row in response.context["unpaid_colleges"]}
+        self.assertEqual(balances, {college.pk: Decimal("0"), north.pk: Decimal("500")})
+        self.assertEqual(Earning.objects.count(), 4)
+        self.assertEqual(PaymentEntry.objects.filter(college=college, academic_year="2083/84").count(), 2)
+        earlier = self.client.get(reverse("calendar"), {"year": "2082/83"})
+        self.assertEqual(next(iter(earlier.context["unpaid_colleges"]))["amount"], Decimal("400"))
+
+        # New entries and changes to previously paid entries affect the open balance.
+        Earning.objects.filter(pk=period.pk).update(periods=1)
+        Earning.objects.create(college=college, academic_year="2083/84", semester=8, subject=subject, periods=2, period_rate="1300.00")
+        current = self.client.get(calendar)
+        open_balance = next(row for row in current.context["unpaid_colleges"] if row["id"] == college.pk)
+        self.assertEqual(open_balance["amount"], Decimal("2000"))
+        self.assertEqual(sum(row["periods"] for row in open_balance["semesters"][8]["rows"]), 1)
+        repeated = self.client.post(paid_url, payload, follow=True)
+        self.assertContains(repeated, "The balance changed.")
+        self.assertEqual(PaymentEntry.objects.count(), 2)
+
+        payload["payment_revision"] = open_balance["payment_revision"]
+        second = self.client.post(paid_url, payload, follow=True)
+        self.assertContains(second, "Payment recorded.")
+        self.assertEqual(second.context["year_total"], Decimal("4500"))
+        self.assertEqual(next(iter(second.context["unpaid_colleges"]))["amount"], Decimal("0"))
+        self.assertEqual(PaymentEntry.objects.count(), 3)
+
+        earlier_paid_url = reverse("mark_college_paid", args=[college.pk], query={**query, "year": "2082/83"})
+        self.client.post(earlier_paid_url, {
+            **payload, "academic_year": "2082/83", "balance": "400.00", "payment_revision": "0",
+        })
+        Earning.objects.filter(college=college, academic_year="2082/83").delete()
+        self.assertIn("2082/83", self.client.get(calendar).context["years"])
+
+    def test_calendar_records_payments_for_each_semester_independently(self):
+        self.sign_in(self.client, self.teacher)
+        college = College.objects.create(owner=self.teacher, name="Arunima College")
+        subject = Subject.objects.create(college=college, academic_year="2083/84", semester=8, name="Operations Research")
+        common = {"college": college, "academic_year": "2083/84"}
+        Earning.objects.create(**common, semester=7, periods=1, period_rate="700.00")
+        Earning.objects.create(**common, semester=8, subject=subject, periods=2, period_rate="500.00")
+        Earning.objects.create(**common, semester=8, basis=Earning.Basis.PROJECT, title="Project I", periods=1, period_rate="800.00")
+        calendar = reverse("calendar", query={"year": "2083/84"})
+        response = self.client.get(calendar)
+        self.assertContains(response, "I got paid for Semester 7 at Arunima College")
+        self.assertContains(response, "I got paid for Semester 8 at Arunima College")
+
+        payload = {
+            "csrfmiddlewaretoken": self.client.cookies["csrftoken"].value,
+            "academic_year": "2083/84", "balance": "1800.00", "payment_revision": "0",
+        }
+        invalid = reverse("mark_semester_paid", args=[college.pk, 9])
+        self.assertEqual(self.client.post(invalid, payload).status_code, 404)
+        response = self.client.post(reverse("mark_semester_paid", args=[college.pk, 8]), payload, follow=True)
+        self.assertContains(response, "Payment recorded.")
+        self.assertNotContains(response, "I got paid for Semester 8 at Arunima College")
+        self.assertContains(response, "I got paid for Semester 7 at Arunima College")
+        balances = next(iter(response.context["unpaid_colleges"]))["semesters"]
+        self.assertEqual({term: row["amount"] for term, row in balances.items()}, {7: Decimal("700"), 8: Decimal("0")})
+        self.assertEqual(response.context["year_total"], Decimal("2500"))
+        self.assertEqual(list(PaymentEntry.objects.values_list("semester", flat=True)), [8, 8])
+
+        Earning.objects.create(**common, semester=8, subject=subject, periods=1, period_rate="500.00")
+        response = self.client.post(
+            reverse("mark_semester_paid", args=[college.pk, 7]), {**payload, "balance": "700.00"}, follow=True,
+        )
+        self.assertContains(response, "Payment recorded.")
+        balances = next(iter(response.context["unpaid_colleges"]))["semesters"]
+        self.assertEqual({term: row["amount"] for term, row in balances.items()}, {7: Decimal("0"), 8: Decimal("500")})
+
+    def test_weekly_timetable_saves_edits_and_removes_classes_without_earnings(self):
+        url = reverse("timetable")
+        self.assertRedirects(self.client.get(url), reverse("login"))
+        self.teacher.academic_year = "2083/84"
+        self.teacher.save(update_fields=["academic_year"])
+        self.sign_in(self.client, self.teacher)
+        college = College.objects.create(owner=self.teacher, name="Arunima College")
+        other_college = College.objects.create(owner=self.teacher, name="North College")
+        subject = Subject.objects.create(college=college, academic_year="2083/84", semester=8, name="Operations Research")
+        self.assertContains(self.client.get(url), "No classes scheduled for 2083/84.")
+        payload = {
+            "college": college.pk, "academic_year": "2083/84", "semester": 8, "weekday": 0,
+            "start_time": "06:15", "end_time": "07:05",
+        }
+        self.assertEqual(self.post(self.client, "timetable", payload).status_code, 302)
+        slot = ScheduledClass.objects.get(college=college)
+        self.assertEqual(slot.subject, subject)
+        self.assertEqual(self.post(self.client, "timetable", {
+            **payload, "college": other_college.pk, "start_time": "07:05", "end_time": "07:40",
+        }).status_code, 302)
+
+        response = self.client.get(url, {"date": "2026-11-30"})
+        self.assertContains(response, "06:15 to 07:05")
+        self.assertContains(response, "Operations Research")
+        self.assertEqual([item.college for item in response.context["day_classes"]], [college, other_college])
+        self.assertEqual(self.client.get(url, {"date": "2026-12-01"}).context["day_classes"], [])
+        self.assertEqual(self.client.get(url, {"year": "2082/83"}).context["slots"], [])
+
+        self.assertEqual(self.post(self.client, "timetable_edit", {
+            **payload, "weekday": 1, "start_time": "08:45", "end_time": "09:30",
+        }, pk=slot.pk).status_code, 302)
+        slot.refresh_from_db()
+        self.assertEqual((slot.weekday, slot.start_time), (1, time(8, 45)))
+        self.assertEqual(self.post(self.client, "timetable_edit", {"action": "remove"}, pk=slot.pk).status_code, 302)
+        self.assertFalse(ScheduledClass.objects.filter(pk=slot.pk).exists())
+        self.assertEqual(ScheduledClass.objects.count(), 1)
+        self.assertFalse(Earning.objects.exists())
+
+    def test_timetable_validates_term_time_duplicate_slots_and_ownership(self):
+        self.sign_in(self.client, self.teacher)
+        college = College.objects.create(owner=self.teacher, name="Arunima College")
+        foreign = College.objects.create(owner=self.other, name="Other College")
+        wrong_subject = Subject.objects.create(college=college, academic_year="2082/83", semester=8, name="Prior subject")
+        foreign_slot = ScheduledClass.objects.create(
+            college=foreign, academic_year="2083/84", semester=8, weekday=0, start_time=time(6, 15), end_time=time(7, 5),
+        )
+        self.assertNotContains(self.client.get(reverse("timetable"), {"year": "2083/84"}), foreign.name)
+        edit_url = reverse("timetable_edit", args=[foreign_slot.pk])
+        self.assertEqual(self.client.get(edit_url).status_code, 404)
+        self.assertEqual(self.post(self.client, "timetable_edit", {"action": "remove"}, pk=foreign_slot.pk).status_code, 404)
+        payload = {
+            "college": college.pk, "academic_year": "2083/84", "semester": 8, "weekday": 0,
+            "start_time": "06:15", "end_time": "07:05",
+        }
+        self.assertFormError(self.post(self.client, "timetable", {
+            **payload, "subject": wrong_subject.pk,
+        }).context["form"], "subject", "Choose a subject for this college, semester, and academic year.")
+        self.assertFormError(self.post(self.client, "timetable", {
+            **payload, "end_time": "06:15",
+        }).context["form"], "end_time", "End time must be after start time.")
+        self.assertEqual(self.client.post(reverse("timetable"), payload).status_code, 403)
+        self.assertEqual(self.post(self.client, "timetable", payload).status_code, 302)
+        self.assertContains(self.client.get(reverse("timetable")), "06:15 to 07:05")
+        duplicate = self.post(self.client, "timetable", payload)
+        self.assertFormError(
+            duplicate.context["form"], "weekday", "This time is already scheduled for this college and semester on Monday.",
+        )
+        self.assertEqual(ScheduledClass.objects.filter(college=college).count(), 1)
+
+    def test_timetable_adds_the_same_class_to_selected_days_together(self):
+        self.sign_in(self.client, self.teacher)
+        college = College.objects.create(owner=self.teacher, name="Arunima College")
+        subject = Subject.objects.create(college=college, academic_year="2083/84", semester=8, name="Operations Research")
+        payload = {
+            "college": college.pk, "academic_year": "2083/84", "semester": 8,
+            "start_time": "06:15", "end_time": "07:05",
+        }
+        empty = self.post(self.client, "timetable", payload)
+        self.assertFormError(empty.context["form"], "weekday", "Select at least one day.")
+
+        response = self.post(self.client, "timetable", {**payload, "weekday": ["0", "1", "4", "4"]})
+        self.assertEqual(response.status_code, 302)
+        slots = ScheduledClass.objects.filter(
+            college=college, academic_year="2083/84", semester=8, subject=subject,
+            start_time=time(6, 15), end_time=time(7, 5),
+        )
+        self.assertEqual(list(slots.values_list("weekday", flat=True)), [0, 1, 4])
+
+        conflict = self.post(self.client, "timetable", {**payload, "weekday": ["0", "2"]})
+        self.assertFormError(
+            conflict.context["form"], "weekday", "This time is already scheduled for this college and semester on Monday.",
+        )
+        self.assertEqual(list(slots.values_list("weekday", flat=True)), [0, 1, 4])
+        self.assertEqual(ScheduledClass.objects.count(), 3)
+        self.assertFalse(Earning.objects.exists())
+
+    def test_timetable_exports_the_selected_year_as_a_personal_weekly_grid(self):
+        url = reverse("timetable", query={"date": "2026-11-30", "year": "2083/84", "export": "csv"})
+        self.assertRedirects(self.client.get(url), reverse("login"))
+        self.sign_in(self.client, self.teacher)
+        arunima = College.objects.create(owner=self.teacher, name="Arunima College, Kathmandu")
+        north = College.objects.create(owner=self.teacher, name="North College")
+        private = College.objects.create(owner=self.other, name="Private College")
+        subject = Subject.objects.create(
+            college=arunima, academic_year="2083/84", semester=8, name="सञ्चालन अनुसन्धान",
+        )
+        common = {"semester": 8, "weekday": 0, "start_time": time(6, 15), "end_time": time(7, 5)}
+        ScheduledClass.objects.create(college=arunima, academic_year="2083/84", subject=subject, **common)
+        ScheduledClass.objects.create(college=north, academic_year="2083/84", **common)
+        ScheduledClass.objects.create(college=arunima, academic_year="2082/83", **{**common, "weekday": 1})
+        ScheduledClass.objects.create(college=private, academic_year="2083/84", **common)
+
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["Content-Type"], "text/csv; charset=utf-8")
+        self.assertEqual(response.headers["Content-Disposition"], 'attachment; filename="TeachLedger-Timetable-2083-84.csv"')
+        rows = list(csv.reader(StringIO(response.content.decode("utf-8-sig"))))
+        self.assertEqual([row[0] for row in rows], [
+            "Day", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday",
+        ])
+        self.assertEqual(rows[0][1:], ["06:15 to 07:05"])
+        self.assertEqual(rows[2][1], "Semester 8 | Arunima College, Kathmandu | सञ्चालन अनुसन्धान\nSemester 8 | North College")
+        self.assertEqual(rows[3][1], "")
 
     def test_project_earnings_share_semester_totals_without_counting_as_periods(self):
         self.sign_in(self.client, self.teacher)

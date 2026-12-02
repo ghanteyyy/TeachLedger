@@ -6,7 +6,7 @@ from urllib.parse import urlencode
 from django import forms
 from django.conf import settings
 from django.db import IntegrityError, transaction
-from django.db.models import DecimalField, F, Q, Sum
+from django.db.models import Sum
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -15,7 +15,8 @@ from django.views.decorators.http import require_http_methods, require_POST
 
 from .authentication import role_required
 from .calendar_dates import calendar_month
-from .models import ACADEMIC_YEAR_ERROR, ACADEMIC_YEAR_PATTERN, College, CustomUser, Earning, SEMESTERS, Subject
+from .models import ACADEMIC_YEAR_ERROR, ACADEMIC_YEAR_PATTERN, College, CustomUser, Earning, PaymentEntry, SEMESTERS, Subject
+from .payments import semester_earnings, unpaid_earnings
 
 
 DAY_ENTRY_CONSTRAINTS = {"ledger_calendar_day_unique", "ledger_calendar_subject_day_unique"}
@@ -27,6 +28,11 @@ class AcademicYearForm(forms.Form):
         error_messages={"invalid": ACADEMIC_YEAR_ERROR},
         widget=forms.TextInput(attrs={"placeholder": "2082/83 or 2025/26"}),
     )
+
+
+class CollegePaymentForm(AcademicYearForm):
+    balance = forms.DecimalField(max_digits=22, decimal_places=2, min_value=Decimal("0.01"))
+    payment_revision = forms.IntegerField(min_value=0)
 
 
 class ClassForm(forms.Form):
@@ -257,6 +263,45 @@ def set_academic_year(request):
     return calendar_page(request, year_form=form)
 
 
+@require_POST
+@role_required()
+def mark_college_paid(request, pk, semester=None):
+    if semester is not None and semester not in dict(SEMESTERS):
+        raise Http404
+    day = selected_date(request)
+    system = calendar_system(request)
+    form = CollegePaymentForm(request.POST)
+    year = request.GET.get("year", "")
+    status = "invalid"
+
+    with transaction.atomic():
+        college = get_object_or_404(request.user.colleges.select_for_update(), pk=pk)
+        if form.is_valid():
+            year = form.cleaned_data["academic_year"]
+            earnings = college.earnings.filter(academic_year=year)
+            payments = college.payment_entries.filter(academic_year=year)
+            if semester is not None:
+                earnings = earnings.filter(semester=semester)
+                payments = payments.filter(semester=semester)
+            rows = unpaid_earnings(semester_earnings(earnings), payments)
+            balance = sum((row["amount"] for row in rows), Decimal("0"))
+            revision = max((row["payment_revision"] for row in rows), default=0)
+            if balance == form.cleaned_data["balance"] and revision == form.cleaned_data["payment_revision"]:
+                paid_at = timezone.now()
+                PaymentEntry.objects.bulk_create([
+                    PaymentEntry(
+                        college=college, academic_year=year, semester=row["semester"], subject_id=row["subject_id"],
+                        amount=row["amount"], periods=row["periods"], paid_at=paid_at,
+                    )
+                    for row in rows if row["amount"] or row["periods"]
+                ])
+                status = "saved"
+            else:
+                status = "changed"
+
+    return redirect(calendar_url(day, year, system) + f"&payment={status}#unpaid-earnings")
+
+
 @require_http_methods(["GET", "POST"])
 @role_required()
 def calendar_page(request, year_form=None):
@@ -277,19 +322,15 @@ def calendar_page(request, year_form=None):
     for subject in available_subjects.filter(academic_year=year):
         subjects[f"{subject.college_id}:{subject.semester}"].append({"id": str(subject.pk), "name": subject.name})
     form_kwargs = {"owner": request.user, "subjects": subjects}
-    initial_entries = list(entries.order_by("college__name", "semester", "pk"))
+    day_entries = list(entries.order_by("college__name", "semester", "pk"))
     editor_submitted = request.method == "POST" and year_form is None and "day-TOTAL_FORMS" in request.POST
 
     editor = DayEditor(
-        request.POST if editor_submitted else None, entries=initial_entries, form_kwargs=form_kwargs,
-        prefix="day", initial=[{"entry_id": entry.pk} for entry in initial_entries] or [{}],
+        request.POST if editor_submitted else None, entries=day_entries, form_kwargs=form_kwargs,
+        prefix="day", initial=[{"entry_id": entry.pk} for entry in day_entries] or [{}],
     )
 
-    bound_form = None
     batch_submitted = request.method == "POST" and year_form is None and "classes-TOTAL_FORMS" in request.POST
-    batch = ClassesFormSet(
-        request.POST if batch_submitted else None, prefix="classes", form_kwargs=form_kwargs,
-    )
 
     submitted_id = request.POST.get("entry", "") if request.method == "POST" and year_form is None else None
 
@@ -321,6 +362,7 @@ def calendar_page(request, year_form=None):
         status = 422
 
     if batch_submitted:
+        batch = ClassesFormSet(request.POST, prefix="classes", form_kwargs=form_kwargs)
         if batch.is_valid() and year:
             new_rows = [form.cleaned_data for form in batch if form.cleaned_data and not form.cleaned_data.get("DELETE")]
 
@@ -409,15 +451,6 @@ def calendar_page(request, year_form=None):
 
         status = 422
 
-    day_entries = list(entries.order_by("college__name", "semester", "pk"))
-    rows = []
-
-    for entry in day_entries:
-        form = bound_form if str(entry.pk) == submitted_id else ClassForm(
-            entry=entry, prefix=f"entry-{entry.pk}", **form_kwargs
-        )
-        rows.append({"entry": entry, "form": form})
-
     month_counts = dict(
         owner_entries.filter(calendar_entry=True, academic_year=year, taught_on__gte=month["start"], taught_on__lt=month["end"])
         .order_by().values("taught_on").annotate(count=Sum("periods")).values_list("taught_on", "count")
@@ -428,26 +461,45 @@ def calendar_page(request, year_form=None):
             cell["count"] = month_counts.get(cell["date"], 0)
 
     year_entries = owner_entries.filter(academic_year=year)
-    summaries = year_entries.order_by().values("college__name", "semester", "subject__name").annotate(
-        amount=Sum(F("periods") * F("period_rate"), output_field=DecimalField()),
-        periods=Sum("periods", filter=Q(basis=Earning.Basis.PERIOD), default=0),
-    ).order_by("college__name", "semester", "subject__name")
+    summaries = list(semester_earnings(year_entries))
+    owner_payments = PaymentEntry.objects.filter(college__owner=request.user)
+    unpaid_colleges = {}
+    if year:
+        unpaid = unpaid_earnings(summaries, owner_payments.filter(academic_year=year))
+        for row in unpaid:
+            college = unpaid_colleges.setdefault(row["college_id"], {
+                "id": row["college_id"], "name": row["college__name"], "semesters": {},
+                "row_count": 0, "amount": Decimal("0"), "payment_revision": 0,
+            })
+            semester = college["semesters"].setdefault(row["semester"], {
+                "number": row["semester"], "rows": [], "amount": Decimal("0"), "payment_revision": 0,
+            })
+            semester["rows"].append(row)
+            college["row_count"] += 1
+            for group in (college, semester):
+                group["amount"] += row["amount"]
+                group["payment_revision"] = max(group["payment_revision"], row["payment_revision"])
+        for college in unpaid_colleges.values():
+            college["can_mark_all_paid"] = sum(
+                semester["amount"] != 0 for semester in college["semesters"].values()
+            ) > 1
 
     years = set(owner_entries.order_by().values_list("academic_year", flat=True).distinct())
     years.update(available_subjects.order_by().values_list("academic_year", flat=True).distinct())
+    years.update(owner_payments.order_by().values_list("academic_year", flat=True).distinct())
     years.update(value for value in (year, request.user.academic_year) if value)
 
     response = render(request, "Users/calendar.html", {
         **month,
-        "day": day, "year": year, "years": sorted(years, reverse=True), "rows": rows,
+        "day": day, "year": year, "years": sorted(years, reverse=True),
         "today": timezone.localdate(),
         "year_form": year_form if year_form is not None else AcademicYearForm(initial={"academic_year": request.user.academic_year}),
-        "class_batch": batch, "day_college_count": len({entry.college_id for entry in day_entries}),
         "day_editor": editor,
         "day_classes": sum(entry.periods for entry in day_entries),
         "day_total": sum((entry.total for entry in day_entries), Decimal("0")),
-        "year_total": year_entries.aggregate(amount=Sum(F("periods") * F("period_rate"), output_field=DecimalField(), default=0))["amount"],
+        "year_total": sum((row["amount"] for row in summaries), Decimal("0")),
         "summaries": summaries,
+        "unpaid_colleges": unpaid_colleges.values(),
         "calendar_subjects": subjects,
         "college_rates": {str(college.pk): str(college.period_rate) if college.period_rate else "" for college in request.user.colleges.all()},
     }, status=status)

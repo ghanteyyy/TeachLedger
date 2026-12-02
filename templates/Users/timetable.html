@@ -1,0 +1,157 @@
+{% extends "workspace.html" %}
+{% load static %}
+{% block title %}Teaching timetable | TeachLedger{% endblock %}
+{% block styles %}
+  {{ block.super }}
+  <link rel="stylesheet" href="{% static 'css/timetable.css' %}">
+{% endblock %}
+{% block content %}
+  {% url 'timetable' as timetable_url %}
+  {% include "includes/workspace_heading.html" with heading="Teaching timetable" description="Plan the classes you teach each week by day, time, and college." tone="calendar" art_icon="clock" compact=True only %}
+
+  {% if has_colleges %}
+    <section class="card form-card" id="class-editor" aria-label="{{ editing|yesno:'Edit class,Add a class' }}">
+      <form method="post" novalidate>
+        {% csrf_token %}{{ form.non_field_errors }}
+        <fieldset class="form-section">
+          <legend>{{ editing|yesno:"Edit class,Add a class" }}</legend>
+          <div class="form-grid timetable-form-grid">
+            {% for field in form %}
+              {% if field.name == "weekday" and not editing %}
+                <fieldset class="field timetable-weekdays" {% if field.aria_describedby %}aria-describedby="{{ field.aria_describedby }}"{% endif %}>
+                  {{ field.legend_tag }}
+                  {{ field }}
+                  {{ field.errors }}
+                </fieldset>
+              {% else %}
+                {% include "includes/field.html" %}
+              {% endif %}
+            {% endfor %}
+          </div>
+        </fieldset>
+        <div class="form-actions">
+          {% if editing %}
+            <a class="button secondary" href="{{ timetable_url }}{% querystring view_query %}#day-schedule">Cancel</a>
+          {% endif %}
+          <button class="button primary" type="submit">{{ editing|yesno:"Save changes,Add to timetable" }}</button>
+        </div>
+      </form>
+      {% if editing %}
+        <details class="timetable-remove">
+          <summary>Remove class</summary>
+          <p>Remove this recurring class from your timetable?</p>
+          <form method="post">
+            {% csrf_token %}
+            <button class="button secondary" type="submit" name="action" value="remove">Confirm removal</button>
+          </form>
+        </details>
+      {% endif %}
+    </section>
+    {{ subjects|json_script:"timetable-subjects" }}
+  {% endif %}
+
+  <section class="card table-card" aria-labelledby="weekly-heading">
+    <div class="panel-header timetable-header">
+      <div>
+        <h2 id="weekly-heading">Weekly timetable</h2>
+        {% if year %}<p>{{ year }}</p>{% endif %}
+      </div>
+      <div class="timetable-actions">
+        <a href="{{ timetable_url }}{% querystring view_query export='csv' %}" class="button secondary">
+          {% include "includes/icon.html" with name="download" %} Export CSV
+        </a>
+        {% if has_colleges %}
+          <a href="{{ timetable_url }}{% querystring view_query %}#class-editor" class="button primary">
+            {% include "includes/icon.html" with name="plus" %} Add class
+          </a>
+        {% else %}
+          <a href="{% url 'college_create' %}" class="button primary">
+            {% include "includes/icon.html" with name="plus" %} Add a college
+          </a>
+        {% endif %}
+      </div>
+    </div>
+    <form class="timetable-filters" method="get" action="{{ timetable_url }}">
+      <span class="sr-only" id="timetable-filter-help">Changes update the timetable automatically.</span>
+      <div class="field">
+        <label for="timetable-date">Date</label>
+        <input type="date" id="timetable-date" name="date" value="{{ view_query.date }}" aria-describedby="timetable-filter-help">
+      </div>
+      {% if years %}
+        <div class="field">
+          <label for="timetable-year">Academic year</label>
+          <select id="timetable-year" name="year" aria-describedby="timetable-filter-help">
+            {% for available_year in years %}
+              <option value="{{ available_year }}"{% if available_year == year %} selected{% endif %}>{{ available_year }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      {% endif %}
+    </form>
+    {% if slots %}
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="weekly-heading">
+        <table class="timetable-grid">
+          <thead>
+            <tr>
+              <th scope="col">Day</th>
+              {% for start, end in slots %}<th scope="col">{{ start|time:"H:i" }} to {{ end|time:"H:i" }}</th>{% endfor %}
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+              <tr>
+                <th scope="row">
+                  <a class="timetable-day" href="{{ timetable_url }}{% querystring view_query date=row.iso %}#day-schedule"
+                    {% if row.date == day %}aria-current="true"{% endif %}>
+                    <strong>{{ row.date|date:"l" }}</strong>
+                    <span>{{ row.date|date:"j M" }}{% if row.date == today %} · Today{% endif %}</span>
+                  </a>
+                </th>
+                {% for cell in row.cells %}
+                  <td>
+                    {% for item in cell %}
+                      <a class="timetable-slot" href="{% url 'timetable_edit' item.pk %}{% querystring view_query date=row.iso %}#class-editor">
+                        <strong>{% if item.subject %}{{ item.subject.name }}{% else %}{{ item.get_semester_display }}{% endif %}</strong>
+                        <span>{{ item.college.name }}{% if item.subject %} · {{ item.get_semester_display }}{% endif %}</span>
+                      </a>
+                    {% endfor %}
+                  </td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No classes scheduled{% if year %} for {{ year }}{% endif %}.</p>
+    {% endif %}
+  </section>
+
+  <section class="card table-card" id="day-schedule" aria-labelledby="day-heading">
+    <div class="panel-header"><h2 id="day-heading">{{ day|date:"l, j F Y" }}</h2></div>
+    {% if day_classes %}
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="day-heading">
+        <table>
+          <thead><tr><th scope="col">Time</th><th scope="col">College</th><th scope="col">Semester</th><th scope="col">Subject</th><th scope="col">Action</th></tr></thead>
+          <tbody>
+            {% for item in day_classes %}
+              <tr>
+                <th scope="row" class="timetable-time">{{ item.start_time|time:"H:i" }} to {{ item.end_time|time:"H:i" }}</th>
+                <td>{{ item.college.name }}</td>
+                <td>{{ item.get_semester_display }}</td>
+                <td>{{ item.subject.name|default:"Unassigned" }}</td>
+                <td><a class="button secondary small" href="{% url 'timetable_edit' item.pk %}{% querystring view_query %}#class-editor">{% include "includes/icon.html" with name="edit" %} Edit</a></td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">No classes scheduled for {{ day|date:"l" }}.</p>
+    {% endif %}
+  </section>
+{% endblock %}
+{% block scripts %}
+  {{ block.super }}
+  <script defer src="{% static 'js/timetable.js' %}"></script>
+{% endblock %}

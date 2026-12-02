@@ -41,6 +41,8 @@
 							   {% if current == 'dashboard' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="dashboard" %} Overview</a>
 							<a href="{% url 'calendar' %}"
 							   {% if current == 'calendar' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="calendar" %} Calendar</a>
+							<a href="{% url 'timetable' %}"
+							   {% if current == 'timetable' or current == 'timetable_edit' %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="clock" %} Timetable</a>
 							<a href="{% url 'earnings' %}"
 							   {% if 'earning' in current %}aria-current="page"{% endif %}>{% include "includes/icon.html" with name="wallet" %} Earnings</a>
 							<a href="{% url 'colleges' %}"
